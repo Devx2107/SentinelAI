@@ -150,7 +150,7 @@ card UIDs. Setup, behavior and troubleshooting are in
 A React/TypeScript single-page app served by the hub at `/app/`, backed by an
 authenticated REST API (`/api/v1`) and a resumable event stream. It covers
 live events, devices, access management, entry analytics, security insights,
-saved views, database backups and system readiness. Details are in
+saved views, event review with shared notes, database backups and system readiness. Details are in
 [docs/dashboard-v2-complete.md](docs/dashboard-v2-complete.md) and
 [docs/dashboard-features-2.1.md](docs/dashboard-features-2.1.md). Arm/disarm,
 commands, video, user accounts and push notifications are not implemented.
@@ -241,6 +241,7 @@ SentinelAI/
 | [docs/RPI_START.md](docs/RPI_START.md) | Raspberry Pi setup, RC522 wiring, check/start commands and what still needs real hardware |
 | [docs/dashboard-v2-complete.md](docs/dashboard-v2-complete.md) | Dashboard v2 features, run and maintain, verification scope |
 | [docs/dashboard-features-2.1.md](docs/dashboard-features-2.1.md) | Security insights, saved views and database backups |
+| [docs/software-roadmap.md](docs/software-roadmap.md) | Event review workflow and proposed software features |
 | [docs/telegram-alerts.md](docs/telegram-alerts.md) | Telegram alert setup, configuration, behavior and troubleshooting |
 | [docs/dashboard-v2.md](docs/dashboard-v2.md) | Historical Phase 1 backend notes |
 | [docs/dashboard-v2-review.md](docs/dashboard-v2-review.md) | Historical plan review and refinements |

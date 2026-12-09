@@ -12,6 +12,7 @@ from services.rfid import create_card, list_cards, patch_card
 from services.stats import entry_stats, event_summary
 from services.system import system_status
 from services.insights import security_insights
+from services.reviews import list_reviews, save_review
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -38,7 +39,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and request.path.startswith('/api/v1/rfid/'):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -102,6 +103,16 @@ def insights():
     return jsonify(security_insights(providers()))
 
 
+@api_v1.get('/reviews')
+def reviews():
+    return jsonify(list_reviews(providers(), request.args))
+
+
+@api_v1.patch('/reviews/<int:event_id>')
+def update_review(event_id):
+    return jsonify(save_review(providers(), event_id, body()))
+
+
 @api_v1.get('/devices')
 def devices():
     return jsonify(devices=list_devices(providers()))
@@ -131,7 +142,7 @@ def body():
     # Limit actual reads too, including requests without Content-Length.
     raw = request.stream.read(16385)
     if len(raw) > 16384:
-        raise ServiceError('request_too_large', 'Card requests are limited to 16 KiB.', 413)
+        raise ServiceError('request_too_large', 'Requests are limited to 16 KiB.', 413)
     try:
         return current_app.json.loads(raw)
     except (ValueError, UnicodeDecodeError):

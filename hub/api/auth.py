@@ -26,4 +26,4 @@ def require_auth():
         if not request.is_json:
             raise ServiceError('invalid_body', 'Content-Type must be application/json.', 415)
         if request.content_length is not None and request.content_length > 16384:
-            raise ServiceError('request_too_large', 'Card requests are limited to 16 KiB.', 413)
+            raise ServiceError('request_too_large', 'Requests are limited to 16 KiB.', 413)

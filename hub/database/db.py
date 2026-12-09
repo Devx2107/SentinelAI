@@ -24,6 +24,15 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events (timestamp);
 CREATE INDEX IF NOT EXISTS idx_events_sensor ON events (sensor);
 
+-- Review metadata is separate so existing event producers and records remain unchanged.
+CREATE TABLE IF NOT EXISTS event_reviews (
+    event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+    state TEXT NOT NULL CHECK (state IN ('open', 'resolved')),
+    note TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS devices (
     node_id TEXT PRIMARY KEY,
     status TEXT NOT NULL DEFAULT 'offline',
