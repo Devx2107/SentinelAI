@@ -54,6 +54,32 @@ function EventPicker({ selected, add }: { selected: EventRecord[]; add: (event: 
   </section>;
 }
 
+type HistoryEntry = { revision: number; title: string; state: string; note: string; event_ids: number[]; updated_at: string };
+
+function CaseHistory({ id }: { id: number }) {
+  const [cursors, setCursors] = useState<number[]>([]);
+  const cursor = cursors.at(-1);
+  const query = useQuery<{ items: HistoryEntry[]; next_cursor: number | null }>(
+    `/incidents/${id}/history${cursor ? "?cursor=" + cursor : ""}`,
+  );
+  return <Panel title="Case history">
+    <p className="muted">History begins when this feature is installed. Earlier edits cannot be reconstructed.</p>
+    <State loading={query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
+      {query.data?.items.length === 0 && <p>No recorded updates yet.</p>}
+      {query.data?.items.map(entry => <details className="review-card" key={entry.revision}>
+        <summary>Revision {entry.revision} · {readable(entry.state)} · {absolute(entry.updated_at)}</summary>
+        <p><strong>{entry.title}</strong></p>
+        <p style={{ whiteSpace: "pre-wrap" }}>{entry.note || "No notes"}</p>
+        <p>Event IDs: {entry.event_ids.length ? entry.event_ids.join(", ") : "None"}</p>
+      </details>)}
+      <div className="review-pagination">
+        <button disabled={!cursor || query.loading} onClick={() => setCursors(previous => previous.slice(0, -1))}>Newer updates</button>
+        <button disabled={!query.data?.next_cursor || query.loading} onClick={() => setCursors(previous => [...previous, query.data!.next_cursor!])}>Older updates</button>
+      </div>
+    </State>
+  </Panel>;
+}
+
 function CaseEditor({ incident, close }: { incident: Incident | null; close: (saved: boolean) => void }) {
   const [title, setTitle] = useState(incident?.title ?? "");
   const [state, setState] = useState(incident?.state ?? "open");
@@ -62,6 +88,7 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
   const [picker, setPicker] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const dirty = title !== (incident?.title ?? "") || note !== (incident?.note ?? "") || state !== (incident?.state ?? "open")
     || events.map(e => e.id).join() !== (incident?.events ?? []).map(e => e.id).join();
   async function save(e: FormEvent) {
@@ -101,6 +128,9 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
           previous.length >= 100 || previous.some(item => item.id === event.id) ? previous : [...previous, event])} />}
       </Panel>
     </fieldset>
+    {incident && <><button aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>
+      {showHistory ? "Hide case history" : "View case history"}
+    </button>{showHistory && <CaseHistory id={incident.id} />}</>}
   </>;
 }
 
