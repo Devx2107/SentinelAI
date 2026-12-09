@@ -39,6 +39,7 @@ class HeartbeatPayload:
     node_id: str
     timestamp: str
     uptime_seconds: float
+    capabilities: Optional[list[str]] = None
 
     def to_json(self) -> str:
         return json.dumps(asdict(self))

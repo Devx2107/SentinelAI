@@ -79,6 +79,10 @@ implemented and covered by hardware-free tests with simulated sensors.
 Deployment on physical Pi Zero W nodes and the Arduino peripheral is still to
 come.
 
+Node heartbeats announce their sensor types to the hub, so supported devices
+show their capabilities in the dashboard. Polling sensors retry transient read
+failures and log recovery; hardware still needs to be validated on the Pi.
+
 **Core design principles:**
 
 - **Hub/node topology** — the hub doesn't hardcode what sensors exist where; nodes register their own capabilities.
