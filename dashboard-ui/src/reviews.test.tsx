@@ -42,3 +42,22 @@ it("keeps the draft visible when another session changed the review", async () =
   expect(screen.getByRole("alert").textContent).toContain("changed elsewhere");
   expect(note.value).toBe("My draft");
 });
+
+it("applies and clears review filters without sending unfinished edits", async () => {
+  const fetchMock = vi.fn(async (_url: string, _options?: RequestInit) => ({ ok: true, status: 200, json: async () => ({ items: [], counts: { open: 0, resolved: 0 }, next_cursor: null }) }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<MemoryRouter><ReviewsPage /></MemoryRouter>);
+  await screen.findByText(/No open warning or critical events/);
+  fireEvent.change(screen.getByLabelText("Device"), { target: { value: "front & side" } });
+  fireEvent.change(screen.getByLabelText("Severity"), { target: { value: "critical" } });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  const params = new URLSearchParams(String(fetchMock.mock.calls[1][0]).split("?")[1]);
+  expect(params.get("node_id")).toBe("front & side");
+  expect(params.get("severity")).toBe("critical");
+  expect(screen.getByText("Counts reflect the applied filters.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  expect((screen.getByLabelText("Device") as HTMLInputElement).value).toBe("");
+});

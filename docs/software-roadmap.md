@@ -11,6 +11,10 @@ open; an operator can add a note (up to 1,000 characters), resolve an event,
 or reopen it. Notes and status are stored in the hub's SQLite database and
 included in database backups. The demo uses a temporary database and resets
 after shutdown. Informational events remain available in the Events timeline.
+The queue can be filtered by exact device or sensor name, severity, and a
+date range. Counts reflect the applied filters across both review states; the
+start is inclusive and the end is exclusive. Filters are local to the current
+page session and reset when leaving the page.
 
 Review changes are shared between dashboard sessions. Each save checks a
 revision number; if another session has already changed the event, the save
@@ -28,8 +32,7 @@ before upgrading. There is no database restore action in the dashboard.
 
 These are ideas, not implemented features:
 
-1. **Review filters and assignments:** filter by sensor, device and time;
-   assign ownership after individual user accounts exist.
+1. **Review assignments:** assign ownership after individual user accounts exist.
 2. **Notification controls:** dashboard configuration and a test notification,
    with clear delivery status and secret-safe handling.
 3. **Incident grouping:** group related events into a case, while preserving

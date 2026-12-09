@@ -248,6 +248,10 @@
 .review-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .review-heading h1 { margin: .4rem 0; }
 .review-heading p { color: var(--secondary); }
+.review-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin: 1.25rem 0; }
+.review-filters label { flex: 1 1 140px; display: grid; gap: .4rem; color: var(--secondary); }
+.review-filter-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.review-filters .inline-error { flex-basis: 100%; }
 .review-tabs, .review-actions, .review-pagination { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .review-tabs { margin: 1.25rem 0; }
 .review-tabs button[aria-pressed="true"] { background: #173d35; color: white; }
