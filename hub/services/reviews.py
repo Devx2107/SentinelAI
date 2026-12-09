@@ -1,5 +1,5 @@
 """Shared, persistent review workflow for warning and critical events."""
-from services.common import ServiceError, integer, iso
+from services.common import ServiceError, integer, iso, parse_time
 
 
 def list_reviews(providers, args):
@@ -9,14 +9,38 @@ def list_reviews(providers, args):
     limit = integer(args.get('limit', 20), 'limit', maximum=100)
     cursor = args.get('cursor')
     cursor = integer(cursor, 'cursor', maximum=9223372036854775807) if cursor is not None else None
+    filters = ["e.severity IN ('warning', 'critical')"]
+    filter_params = []
+    for key in ('sensor', 'node_id'):
+        value = args.get(key, '').strip()
+        if len(value) > 128:
+            raise ServiceError('invalid_parameter', f'{key} must be at most 128 characters.')
+        if value:
+            filters.append(f'e.{key} = ?')
+            filter_params.append(value)
+    severity = args.get('severity', '')
+    if severity:
+        if severity not in ('warning', 'critical'):
+            raise ServiceError('invalid_parameter', 'severity must be warning or critical.')
+        filters.append('e.severity = ?')
+        filter_params.append(severity)
+    dates = {}
+    for key, operator in (('since', '>='), ('until', '<')):
+        if args.get(key):
+            dates[key] = parse_time(args[key], key)
+            filters.append(f'julianday(e.timestamp) {operator} julianday(?)')
+            filter_params.append(iso(dates[key]))
+    if len(dates) == 2 and dates['since'] >= dates['until']:
+        raise ServiceError('invalid_parameter', 'since must be before until.')
+    where = ' AND '.join(filters)
     with providers.store.connection() as conn:
         conn.execute('BEGIN')
         counts = dict(conn.execute("""SELECT
             COALESCE(SUM(COALESCE(r.state, 'open') = 'open'), 0) AS open,
             COALESCE(SUM(r.state = 'resolved'), 0) AS resolved
             FROM events e LEFT JOIN event_reviews r ON r.event_id = e.id
-            WHERE e.severity IN ('warning', 'critical')""").fetchone())
-        params = [state]
+            WHERE """ + where, filter_params).fetchone())
+        params = [*filter_params, state]
         where_cursor = ''
         if cursor is not None:
             where_cursor = ' AND e.id < ?'
@@ -26,7 +50,7 @@ def list_reviews(providers, args):
             COALESCE(r.note, '') AS review_note, COALESCE(r.revision, 0) AS review_revision,
             r.updated_at AS review_updated_at
             FROM events e LEFT JOIN event_reviews r ON r.event_id = e.id
-            WHERE e.severity IN ('warning', 'critical') AND COALESCE(r.state, 'open') = ?"""
+            WHERE """ + where + " AND COALESCE(r.state, 'open') = ?"
             + where_cursor + ' ORDER BY e.id DESC LIMIT ?', params).fetchall()
     items = [_shape(row) for row in rows[:limit]]
     return {'items': items, 'counts': counts,

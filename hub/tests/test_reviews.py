@@ -77,3 +77,45 @@ def test_schema_upgrade_preserves_events_and_is_idempotent(tmp_path):
     result = list_reviews(SimpleNamespace(store=Store(path)), {})
     assert result['items'][0]['event']['message'] == 'old event'
     assert result['items'][0]['review']['revision'] == 0
+
+
+def test_filters_apply_to_counts_and_pagination_with_half_open_dates(app):
+    store = app.extensions['sentinel_providers'].store
+    with store.connection(write=True) as conn:
+        conn.execute('DELETE FROM events')
+        rows = [
+            ('2026-12-01T10:00:00Z', 'front & side', 'rfid_auth', 'warning'),
+            ('2026-12-01T10:30:00Z', 'front & side', 'rfid_auth', 'warning'),
+            ('2026-12-01T10:45:00Z', 'front & side', 'rfid_auth', 'warning'),
+            ('2026-12-01T11:00:00Z', 'front & side', 'rfid_auth', 'warning'),
+            ('2026-12-01T10:15:00Z', 'back', 'rfid_auth', 'warning'),
+            ('2026-12-01T10:15:00Z', 'front & side', 'entry_monitor', 'critical'),
+        ]
+        for stamp, node, sensor, severity in rows:
+            conn.execute('INSERT INTO events (timestamp,node_id,sensor,status,severity,message) VALUES (?,?,?,?,?,?)',
+                         (stamp, node, sensor, 'test', severity, 'test'))
+        event_id = conn.execute("SELECT id FROM events WHERE node_id = ? AND timestamp = ?", ('front & side', rows[0][0])).fetchone()['id']
+    client = app.test_client()
+    client.patch(f'/api/v1/reviews/{event_id}', headers=AUTH, json={'state': 'resolved', 'note': '', 'revision': 0})
+    args = {'node_id': 'front & side', 'sensor': 'rfid_auth', 'severity': 'warning',
+            'since': '2026-12-01T10:00:00Z', 'until': '2026-12-01T11:00:00Z', 'limit': '1'}
+    result = client.get('/api/v1/reviews', query_string=args, headers=AUTH).json
+    assert result['counts'] == {'open': 2, 'resolved': 1}
+    assert result['items'][0]['event']['timestamp'] == rows[2][0]
+    assert result['next_cursor'] is not None
+    next_page = client.get('/api/v1/reviews', query_string={**args, 'cursor': result['next_cursor']}, headers=AUTH).json
+    assert next_page['counts'] == result['counts']
+    assert next_page['items'][0]['event']['timestamp'] == rows[1][0]
+    assert next_page['next_cursor'] is None
+    resolved = client.get('/api/v1/reviews', query_string={**args, 'state': 'resolved'}, headers=AUTH).json
+    assert resolved['items'][0]['event']['id'] == event_id
+    assert client.get('/api/v1/reviews', query_string={'node_id': "' OR 1=1 --"}, headers=AUTH).json['counts'] == {'open': 0, 'resolved': 0}
+
+
+@pytest.mark.parametrize('filters', [
+    {'severity': 'info'}, {'node_id': 'x' * 129}, {'sensor': 'x' * 129},
+    {'since': '2026-12-01T10:00:00'},
+    {'since': '2026-12-01T11:00:00Z', 'until': '2026-12-01T11:00:00Z'},
+])
+def test_filter_validation(app, filters):
+    assert app.test_client().get('/api/v1/reviews', query_string=filters, headers=AUTH).status_code == 400
