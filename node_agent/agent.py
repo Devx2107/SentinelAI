@@ -68,6 +68,7 @@ class NodeAgent:
             node_id=self.node_id,
             timestamp=datetime.now(timezone.utc).isoformat(),
             uptime_seconds=uptime_seconds,
+            capabilities=sorted({sensor.sensor_type for sensor in self._sensors}),
         )
         self._mqtt_client.publish(
             heartbeat_topic(self.node_id),

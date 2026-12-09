@@ -8,6 +8,7 @@ is the durable backing store, updated from here.
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -51,6 +52,14 @@ class DeviceRegistry:
         record = self._devices.setdefault(node_id, DeviceRecord(node_id=node_id))
         record.status = "online"
         record.last_seen = datetime.now(timezone.utc).isoformat()
+        try:
+            data = json.loads(payload)
+            capabilities = data.get("capabilities") if isinstance(data, dict) else None
+            if (isinstance(capabilities, list) and len(capabilities) <= 100
+                    and all(isinstance(item, str) and 0 < len(item) <= 128 for item in capabilities)):
+                record.capabilities = list(dict.fromkeys(capabilities))
+        except (ValueError, TypeError):
+            logger.warning("Ignoring invalid heartbeat payload from '%s'", node_id)
         self._persist(record)
 
     @staticmethod
