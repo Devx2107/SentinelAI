@@ -1,73 +1,134 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { api } from "./api/client";
-import { absolute } from "./api/helpers";
-import type { EventRecord } from "./api/types";
-import { Panel, State } from "./components";
+import { absolute, title as readable } from "./api/helpers";
+import type { EventRecord, EventsPage } from "./api/types";
+import { Panel, Pill, State } from "./components";
 import { useQuery } from "./hooks";
+import "./incidents.css";
 
 type Incident = { id: number; title: string; state: "open" | "closed"; note: string; revision: number; updated_at: string; events: EventRecord[] };
 
-function IncidentForm({ incident, saved }: { incident?: Incident; saved: () => void }) {
+function EventDetails({ event }: { event: EventRecord }) {
+  return <div className="case-event-text">
+    <strong>{event.message || readable(event.status)}</strong>
+    <small>#{event.id} · {event.node_id} · {readable(event.sensor)} · {absolute(event.timestamp)}</small>
+  </div>;
+}
+
+function EventPicker({ selected, add }: { selected: EventRecord[]; add: (event: EventRecord) => void }) {
+  const [message, setMessage] = useState("");
+  const [device, setDevice] = useState("");
+  const [severity, setSeverity] = useState("");
+  const [filters, setFilters] = useState("");
+  const [cursors, setCursors] = useState<number[]>([]);
+  const cursor = cursors.at(-1);
+  const query = useQuery<EventsPage>(`/events?limit=10&${filters}${cursor ? "&cursor=" + cursor : ""}`);
+  function search(event: FormEvent) {
+    event.preventDefault();
+    setFilters(new URLSearchParams({ q: message.trim(), node_id: device.trim(), severity }).toString());
+    setCursors([]);
+  }
+  return <section aria-label="Find recorded events" className="case-picker">
+    <h3>Find recorded events</h3>
+    <form className="case-filters" onSubmit={search}>
+      <label>Message contains<input maxLength={500} value={message} onChange={e => setMessage(e.target.value)} /></label>
+      <label>Device ID<input value={device} onChange={e => setDevice(e.target.value)} /></label>
+      <label>Severity<select value={severity} onChange={e => setSeverity(e.target.value)}>
+        <option value="">Any</option><option value="info">Info</option><option value="warning">Warning</option><option value="critical">Critical</option>
+      </select></label>
+      <button>Search events</button>
+    </form>
+    <State loading={query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
+      {query.data && <><p>{query.data.total_matching} matching events</p>
+        {query.data.events.map(event => {
+          const linked = selected.some(item => item.id === event.id);
+          return <div className="case-event" key={event.id}><EventDetails event={event} /><Pill value={event.severity} />
+            <button type="button" aria-label={`${linked ? "Linked" : "Link"} event ${event.id}`} disabled={linked || selected.length >= 100} onClick={() => add(event)}>{linked ? "Linked" : "Link"}</button>
+          </div>;
+        })}
+        <div className="review-pagination">
+          <button disabled={!cursor || query.loading} onClick={() => setCursors(previous => previous.slice(0, -1))}>Previous events</button>
+          <button disabled={!query.data.next_cursor || query.loading} onClick={() => setCursors([...cursors, query.data!.next_cursor!])}>Next events</button>
+        </div></>}
+    </State>
+  </section>;
+}
+
+function CaseEditor({ incident, close }: { incident: Incident | null; close: (saved: boolean) => void }) {
   const [title, setTitle] = useState(incident?.title ?? "");
-  const [state, setState] = useState<Incident["state"]>(incident?.state ?? "open");
+  const [state, setState] = useState(incident?.state ?? "open");
   const [note, setNote] = useState(incident?.note ?? "");
-  const [ids, setIds] = useState(incident?.events.map((event) => event.id).join(", ") ?? "");
+  const [events, setEvents] = useState(incident?.events ?? []);
+  const [picker, setPicker] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const parts = ids.trim() ? ids.split(",").map((value) => value.trim()) : [];
-    if (parts.some((value) => !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))) {
-      setError("Enter event IDs as positive numbers separated by commas.");
-      return;
-    }
+  const dirty = title !== (incident?.title ?? "") || note !== (incident?.note ?? "") || state !== (incident?.state ?? "open")
+    || events.map(e => e.id).join() !== (incident?.events ?? []).map(e => e.id).join();
+  async function save(e: FormEvent) {
+    e.preventDefault();
     setBusy(true);
     setError("");
     try {
       await api(incident ? `/incidents/${incident.id}` : "/incidents", {
         method: incident ? "PATCH" : "POST",
-        body: JSON.stringify({ title, state, note, event_ids: parts.map(Number), ...(incident ? { revision: incident.revision } : {}) }),
+        body: JSON.stringify({ title, state, note, event_ids: events.map(event => event.id), ...(incident ? { revision: incident.revision } : {}) }),
       });
-      if (!incident) { setTitle(""); setNote(""); setIds(""); setState("open"); }
-      saved();
+      close(true);
     } catch (err) {
       setError((err as Error).message);
-    } finally {
       setBusy(false);
     }
-  };
-  return <form onSubmit={submit}>
-    <label>Title<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-    <label>Status<select value={state} onChange={(event) => setState(event.target.value as Incident["state"])}><option value="open">Open</option><option value="closed">Closed</option></select></label>
-    <label>Event IDs <span className="muted">(comma separated, up to 100)</span><input value={ids} onChange={(event) => setIds(event.target.value)} /></label>
-    <label>Investigation notes<textarea maxLength={4000} rows={4} value={note} onChange={(event) => setNote(event.target.value)} /></label>
-    {error && <p className="inline-error" role="alert">{error}</p>}
-    <button className="primary" disabled={busy}>{busy ? "Saving…" : incident ? "Save incident" : "Create incident"}</button>
-  </form>;
+  }
+  return <>
+    <button disabled={busy} onClick={() => { if (!dirty || window.confirm("Discard unsaved case changes?")) close(false); }}>Back to cases</button>
+    <h1>{incident ? incident.title : "New incident"}</h1>
+    <fieldset className="case-workspace" disabled={busy}>
+      <Panel title="Case details"><form className="case-form" onSubmit={save}>
+        <label>Title<input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></label>
+        <label>Status<select value={state} onChange={e => setState(e.target.value as Incident["state"])}>
+          <option value="open">Open</option><option value="closed">Closed</option>
+        </select></label>
+        <label>Investigation notes<textarea rows={7} maxLength={4000} value={note} onChange={e => setNote(e.target.value)} /></label>
+        {error && <p className="inline-error" role="alert">{error}</p>}
+        <button className="primary" disabled={!dirty || !title.trim()}>{busy ? "Saving…" : "Save case"}</button>
+      </form></Panel>
+      <Panel title={`Linked events (${events.length}/100)`}>
+        {events.length === 0 && <p>No events linked yet.</p>}
+        {events.map(event => <div className="case-event" key={event.id}><EventDetails event={event} />
+          <button aria-label={`Remove event ${event.id}`} onClick={() => setEvents(events.filter(item => item.id !== event.id))}>Remove</button></div>)}
+        <button aria-expanded={picker} onClick={() => setPicker(!picker)}>{picker ? "Hide event search" : "Find events"}</button>
+        {picker && <EventPicker selected={events} add={event => setEvents(previous =>
+          previous.length >= 100 || previous.some(item => item.id === event.id) ? previous : [...previous, event])} />}
+      </Panel>
+    </fieldset>
+  </>;
 }
 
 export function IncidentsPage() {
   const query = useQuery<{ incidents: Incident[] }>("/incidents");
+  const [editor, setEditor] = useState<Incident | null | undefined>(undefined);
+  const [needle, setNeedle] = useState("");
+  const [status, setStatus] = useState("");
   const [notice, setNotice] = useState("");
-  const saved = () => { setNotice("Incident saved."); query.reload(); };
+  if (editor !== undefined) return <CaseEditor incident={editor} close={saved => {
+    setEditor(undefined); setNotice(saved ? "Incident saved." : ""); query.reload();
+  }} />;
+  const cases = (query.data?.incidents ?? []).filter(item =>
+    (!status || item.state === status) && item.title.toLowerCase().includes(needle.trim().toLowerCase()));
   return <>
-    <div className="review-heading"><div><h1>Incidents</h1><p>Group related recorded events and track an investigation.</p></div><button onClick={query.reload}>Refresh</button></div>
-    <p className="muted">Cases are shared on this hub. Save or copy drafts before refreshing. Find event IDs on the Review page. The newest 200 cases are shown.</p>
-    <Panel title="New incident"><IncidentForm saved={saved} /></Panel>
+    <div className="review-heading"><div><h1>Incidents</h1><p>Investigate the newest 200 cases on this hub.</p></div>
+      <div className="review-actions"><button onClick={query.reload}>Refresh</button><button className="primary" onClick={() => setEditor(null)}>New incident</button></div></div>
     {notice && <p role="status">{notice}</p>}
-    <Panel title="Incident cases">
-      <State loading={!query.data && query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
-        {query.data?.incidents.length === 0 && <p className="state">No incidents yet.</p>}
-        {query.data?.incidents.map((incident) => <details className="review-card" key={`${incident.id}:${incident.revision}`}>
-          <summary><strong>{incident.title}</strong> · {incident.state} · {incident.events.length} events</summary>
-          <p className="muted">Updated {absolute(incident.updated_at)}</p>
-          {incident.events.map((event) => <p key={event.id}>#{event.id} · {absolute(event.timestamp)} · {event.node_id} · {event.sensor} · {event.message}</p>)}
-          <Link to="/events">View event timeline</Link>
-          <IncidentForm incident={incident} saved={saved} />
-        </details>)}
+    <Panel title="Case directory">
+      <div className="case-filters"><label>Search case titles<input value={needle} onChange={e => setNeedle(e.target.value)} /></label>
+        <label>Case status<select value={status} onChange={e => setStatus(e.target.value)}><option value="">All cases</option><option value="open">Open</option><option value="closed">Closed</option></select></label>
+      </div>
+      <State loading={query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
+        {query.data && !cases.length && <p>No matching cases.</p>}
+        {cases.map(item => <button key={item.id} className="case-row" onClick={() => setEditor(item)}>
+          <strong>{item.title}</strong><span>{readable(item.state)} · {item.events.length} events</span><small>Updated {absolute(item.updated_at)}</small>
+        </button>)}
       </State>
     </Panel>
   </>;
 }
-
