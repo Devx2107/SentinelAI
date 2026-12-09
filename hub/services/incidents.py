@@ -1,10 +1,34 @@
 """Operator-managed incident cases and their recorded events."""
-from services.common import ServiceError, iso
+from services.common import ServiceError, integer, iso
 
 
-def list_incidents(providers):
+def list_incidents(providers, args=None):
+    args = args or {}
+    limit = integer(args.get('limit', 200), 'limit', maximum=200)
+    cursor = args.get('cursor')
+    cursor = integer(cursor, 'cursor', maximum=9223372036854775807) if cursor is not None else None
+    state = args.get('state', '')
+    search = args.get('q', '').strip()
+    if state not in ('', 'open', 'closed') or len(search) > 120:
+        raise ServiceError('invalid_parameter', 'Provide a valid state and search text of at most 120 characters.')
+    clauses, params = [], []
+    if state:
+        clauses.append('state = ?')
+        params.append(state)
+    if search:
+        clauses.append('instr(lower(title), lower(?)) > 0')
+        params.append(search)
+    where = ' WHERE ' + ' AND '.join(clauses) if clauses else ''
     with providers.store.connection() as conn:
-        rows = conn.execute("SELECT * FROM incidents ORDER BY id DESC LIMIT 200").fetchall()
+        conn.execute('BEGIN')
+        total = conn.execute('SELECT COUNT(*) FROM incidents' + where, params).fetchone()[0]
+        page_clauses = clauses + (['id < ?'] if cursor is not None else [])
+        page_params = params + ([cursor] if cursor is not None else [])
+        page_where = ' WHERE ' + ' AND '.join(page_clauses) if page_clauses else ''
+        rows = conn.execute('SELECT * FROM incidents' + page_where + ' ORDER BY id DESC LIMIT ?',
+                            [*page_params, limit + 1]).fetchall()
+        has_more = len(rows) > limit
+        rows = rows[:limit]
         result = []
         for row in rows:
             case = dict(row)
@@ -12,7 +36,8 @@ def list_incidents(providers):
                 """SELECT e.* FROM events e JOIN incident_events i ON i.event_id=e.id
                    WHERE i.incident_id=? ORDER BY e.id DESC""", (row['id'],))]
             result.append(case)
-    return {'incidents': result}
+    return {'incidents': result, 'total_matching': total,
+            'next_cursor': result[-1]['id'] if has_more else None}
 
 
 def save_incident(providers, data, incident_id=None):
@@ -51,4 +76,3 @@ def save_incident(providers, data, incident_id=None):
         conn.executemany('INSERT INTO incident_events (incident_id,event_id) VALUES (?,?)',
                          [(incident_id, event_id) for event_id in data['event_ids']])
     return {'id': incident_id}
-
