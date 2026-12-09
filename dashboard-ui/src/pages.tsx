@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { api } from "./api/client";
+import { api, authHeaders } from "./api/client";
 import {
   absolute,
   matches,
   mergeEvents,
   title,
-  toCSV,
   validUID,
 } from "./api/helpers";
 import type {
@@ -205,6 +204,8 @@ export function EventsPageView({ revision, events: incoming, status }: Live) {
   const [cursor, setCursor] = useState<number | null>(null);
   const [moreError, setMoreError] = useState("");
   const [fetching, setFetching] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const sentinel = useRef<HTMLDivElement>(null);
   const version = useRef("");
   const query = params.toString();
@@ -266,15 +267,27 @@ export function EventsPageView({ revision, events: incoming, status }: Live) {
     value ? next.set(key, value) : next.delete(key);
     setParams(next);
   };
-  const exportCSV = () => {
-    const url = URL.createObjectURL(
-      new Blob(["\ufeff" + toCSV(rows)], { type: "text/csv;charset=utf-8;" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "sentinel-events.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+  const exportCSV = async () => {
+    setExporting(true);
+    setExportError("");
+    try {
+      const response = await fetch("/api/v1/events/export?" + query, { headers: authHeaders() });
+      if (response.status === 401) window.dispatchEvent(new Event("sentinel-unauthorized"));
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data?.error?.message || "Could not export events.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "sentinel-events.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError((error as Error).message || "Could not export events.");
+    } finally {
+      setExporting(false);
+    }
   };
   return (
     <>
@@ -301,11 +314,12 @@ export function EventsPageView({ revision, events: incoming, status }: Live) {
           />{" "}
           Live updates
         </label>
-        <button onClick={exportCSV} disabled={!rows.length || result.loading}>
+        <button onClick={exportCSV} disabled={exporting || result.loading}>
           <Icon name="download" size={17} />
-          Export CSV
+          {exporting ? "Exporting…" : "Export matching events"}
         </button>
       </div>
+      {exportError && <p className="inline-error" role="alert">{exportError}</p>}
       <div className="filter-bar">
         <label>
           Sensor
