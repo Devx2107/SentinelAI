@@ -1,0 +1,22 @@
+from test_reviews import AUTH, app
+
+
+def test_incident_lifecycle_and_conflicts(app):
+    client = app.test_client()
+    assert client.get('/api/v1/incidents').status_code == 401
+    events = client.get('/api/v1/reviews', headers=AUTH).json['items']
+    ids = [item['event']['id'] for item in events]
+    data = {'title': 'Front door', 'state': 'open', 'note': 'Investigating', 'event_ids': ids}
+    response = client.post('/api/v1/incidents', headers=AUTH, json=data)
+    assert response.status_code == 201
+    incident_id = response.json['id']
+    case = client.get('/api/v1/incidents', headers=AUTH).json['incidents'][0]
+    assert {event['id'] for event in case['events']} == set(ids)
+    updated = {**data, 'state': 'closed', 'event_ids': ids[:1], 'revision': case['revision']}
+    assert client.patch(f'/api/v1/incidents/{incident_id}', headers=AUTH, json=updated).status_code == 200
+    assert client.patch(f'/api/v1/incidents/{incident_id}', headers=AUTH, json=updated).status_code == 409
+    case = client.get('/api/v1/incidents', headers=AUTH).json['incidents'][0]
+    assert case['state'] == 'closed' and len(case['events']) == 1
+    assert client.post('/api/v1/incidents', headers=AUTH, json={**data, 'event_ids': [999999]}).status_code == 400
+    assert len(client.get('/api/v1/incidents', headers=AUTH).json['incidents']) == 1
+
