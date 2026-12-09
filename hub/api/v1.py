@@ -111,7 +111,7 @@ def reviews():
 
 @api_v1.get('/incidents')
 def incidents():
-    return jsonify(list_incidents(providers()))
+    return jsonify(list_incidents(providers(), request.args))
 
 
 @api_v1.post('/incidents')
@@ -208,4 +208,3 @@ def readiness():
 @api_v1.route('/<path:unknown>', methods=['GET', 'POST', 'PATCH', 'DELETE', 'PUT'])
 def unknown_route(unknown):
     raise ServiceError('not_found', 'API endpoint not found.', 404)
-
