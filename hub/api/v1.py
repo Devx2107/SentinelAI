@@ -13,6 +13,7 @@ from services.stats import entry_stats, event_summary
 from services.system import system_status
 from services.insights import security_insights
 from services.reviews import list_reviews, save_review
+from services.incidents import list_incidents, save_incident
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -39,7 +40,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/')):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -106,6 +107,21 @@ def insights():
 @api_v1.get('/reviews')
 def reviews():
     return jsonify(list_reviews(providers(), request.args))
+
+
+@api_v1.get('/incidents')
+def incidents():
+    return jsonify(list_incidents(providers()))
+
+
+@api_v1.post('/incidents')
+def create_incident():
+    return jsonify(save_incident(providers(), body())), 201
+
+
+@api_v1.patch('/incidents/<int:incident_id>')
+def update_incident(incident_id):
+    return jsonify(save_incident(providers(), body(), incident_id))
 
 
 @api_v1.patch('/reviews/<int:event_id>')
@@ -192,3 +208,4 @@ def readiness():
 @api_v1.route('/<path:unknown>', methods=['GET', 'POST', 'PATCH', 'DELETE', 'PUT'])
 def unknown_route(unknown):
     raise ServiceError('not_found', 'API endpoint not found.', 404)
+
