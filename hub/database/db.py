@@ -47,6 +47,16 @@ CREATE TABLE IF NOT EXISTS incident_events (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     PRIMARY KEY (incident_id, event_id)
 );
+CREATE TABLE IF NOT EXISTS incident_history (
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL,
+    note TEXT NOT NULL,
+    event_ids TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (incident_id, revision)
+);
 
 CREATE TABLE IF NOT EXISTS devices (
     node_id TEXT PRIMARY KEY,
@@ -101,4 +111,3 @@ def init_db() -> None:
     """Create tables if they don't already exist. Safe to call on every startup."""
     with db_cursor() as cur:
         cur.executescript(_SCHEMA)
-
