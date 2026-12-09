@@ -20,6 +20,8 @@ from api.stream import stream_bp, StreamSlots
 api_v1.register_blueprint(stream_bp)
 from api.backup import backup_bp
 api_v1.register_blueprint(backup_bp)
+from api.event_export import export_bp
+api_v1.register_blueprint(export_bp)
 
 
 @api_v1.record_once
