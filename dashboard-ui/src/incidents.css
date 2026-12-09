@@ -1,0 +1,13 @@
+.case-workspace { display: grid; grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr); align-items: start; gap: 1rem; min-width: 0; border: 0; padding: 0; margin: 0; }
+.case-workspace > * { min-width: 0; }
+.case-form, .case-event-text, .case-filters label, .case-form label { display: grid; gap: .4rem; }
+.case-form { gap: 1rem; }
+.case-form textarea { width: 100%; resize: vertical; font: inherit; }
+.case-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
+.case-filters input, .case-form input { min-width: 0; max-width: 100%; }
+.case-event, .case-row { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: .8rem 0; border-bottom: 1px solid var(--border); }
+.case-event-text, .case-row strong { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.case-event small, .case-row small { color: var(--secondary); }
+.case-row { width: 100%; text-align: left; justify-content: space-between; padding-inline: .8rem; }
+.case-picker { margin-top: 1rem; }
+@media (max-width: 800px) { .case-workspace { grid-template-columns: 1fr; } }
