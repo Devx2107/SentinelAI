@@ -89,6 +89,21 @@ export function ReviewsPage() {
     setFilterError(""); setCursors([]); setApplied(params.toString()); setNotice("");
   };
   const reset = () => { setFilters(emptyFilters()); setApplied(""); setFilterError(""); setCursors([]); setNotice(""); };
+  const exportPage = () => {
+    if (!query.data) return;
+    const snapshot = {
+      exported_at: new Date().toISOString(),
+      state,
+      filters: Object.fromEntries(new URLSearchParams(applied)),
+      items: query.data.items,
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "sentinelai-review-page.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <>
       <div className="review-heading"><div><div className="eyebrow">SECURITY WORKFLOW</div><h1>Event review</h1>
@@ -109,6 +124,10 @@ export function ReviewsPage() {
         <button aria-pressed={state === "open"} onClick={() => switchState("open")}>Open {query.data && `(${query.data.counts.open})`}</button>
         <button aria-pressed={state === "resolved"} onClick={() => switchState("resolved")}>Resolved {query.data && `(${query.data.counts.resolved})`}</button>
       </div>
+      <button type="button" onClick={exportPage} disabled={!query.data?.items.length || query.loading}>
+        Export this page as JSON
+      </button>
+      <p className="muted">Exports the currently displayed page and its saved review notes.</p>
       {notice && <p role="status">{notice}</p>}
       <Panel title={state === "open" ? "Needs review" : "Resolved events"}>
         <State loading={!query.data && query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
@@ -124,3 +143,4 @@ export function ReviewsPage() {
     </>
   );
 }
+
