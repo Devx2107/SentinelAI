@@ -33,6 +33,21 @@ CREATE TABLE IF NOT EXISTS event_reviews (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS incidents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open', 'closed')),
+    note TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS incident_events (
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    PRIMARY KEY (incident_id, event_id)
+);
+
 CREATE TABLE IF NOT EXISTS devices (
     node_id TEXT PRIMARY KEY,
     status TEXT NOT NULL DEFAULT 'offline',
@@ -86,3 +101,4 @@ def init_db() -> None:
     """Create tables if they don't already exist. Safe to call on every startup."""
     with db_cursor() as cur:
         cur.executescript(_SCHEMA)
+
