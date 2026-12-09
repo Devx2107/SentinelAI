@@ -19,7 +19,7 @@ import type {
   SystemInfo,
 } from "./api/types";
 import { useQuery } from "./hooks";
-import { InsightsPanel, EventViews, BackupPanel } from "./featurePanels";
+import { InsightsPanel, EventViews, BackupPanel, RetentionPanel } from "./featurePanels";
 import { dashboardVersion } from "./version";
 import {
   AuthBanner,
@@ -1011,6 +1011,7 @@ export function SystemPage({ revision }: Live) {
             </Panel>
             <Readiness revision={revision} />
             <BackupPanel mode={q.data.mode} />
+            <RetentionPanel />
           </>
         )}
       </State>

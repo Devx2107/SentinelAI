@@ -14,6 +14,7 @@ from services.system import system_status
 from services.insights import security_insights
 from services.reviews import list_reviews, save_review
 from services.incidents import incident_history, list_incidents, save_incident
+from services.retention import retention_preview
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -99,6 +100,11 @@ def health():
 @api_v1.get('/overview')
 def get_overview():
     return jsonify(overview(providers()))
+
+
+@api_v1.get('/retention/preview')
+def preview_retention():
+    return jsonify(retention_preview(providers(), request.args.get('before')))
 
 
 @api_v1.get('/insights')

@@ -11,6 +11,52 @@ import {
 import type { Insights } from "./api/types";
 import { useQuery } from "./hooks";
 import { Icon, Modal, Panel, Pill, State } from "./components";
+import { absolute } from "./api/helpers";
+
+type RetentionPreview = {
+  before: string; events: number; reviews: number; incident_links: number; incidents: number;
+  severity: { info: number; warning: number; critical: number };
+  invalid_timestamps: number; oldest: string | null; newest: string | null;
+};
+
+function RetentionResult({ cutoff }: { cutoff: string }) {
+  const q = useQuery<RetentionPreview>("/retention/preview?before=" + encodeURIComponent(cutoff));
+  return <State loading={!q.data && q.loading} error={q.error} hasData={!!q.data} retry={q.reload}>
+    {q.data && <div className="backup-message">
+      <p><strong>{q.data.events}</strong> events before {absolute(q.data.before)}</p>
+      <p>{q.data.severity.info} informational · {q.data.severity.warning} warning · {q.data.severity.critical} critical</p>
+      <p>{q.data.reviews} review records · {q.data.incident_links} event links in {q.data.incidents} incidents</p>
+      {q.data.oldest && q.data.newest && <p>Range {absolute(q.data.oldest)} to {absolute(q.data.newest)}</p>}
+      {q.data.invalid_timestamps > 0 && <p>{q.data.invalid_timestamps} events have unreadable timestamps and are excluded.</p>}
+    </div>}
+  </State>;
+}
+
+export function RetentionPanel() {
+  const [before, setBefore] = useState("");
+  const [cutoff, setCutoff] = useState("");
+  const [error, setError] = useState("");
+  function preview(event: FormEvent) {
+    event.preventDefault();
+    const date = new Date(before);
+    if (!before || !Number.isFinite(date.getTime())) {
+      setError("Choose a valid date and time.");
+      return;
+    }
+    setError("");
+    setCutoff(date.toISOString());
+  }
+  return <Panel title="Data retention preview">
+    <div className="backup-panel"><div><p>See how many recorded events and investigation links are older than a date.</p>
+      <form className="case-filters" onSubmit={preview}>
+        <label>Before<input type="datetime-local" required value={before} onChange={event => setBefore(event.target.value)} /></label>
+        <button>Preview records</button>
+      </form>
+      {error && <p className="inline-error" role="alert">{error}</p>}
+    </div></div>
+    {cutoff && <RetentionResult key={cutoff} cutoff={cutoff} />}
+  </Panel>;
+}
 
 export function InsightsPanel({ revision }: { revision: number }) {
   const q = useQuery<Insights>("/insights", revision);
