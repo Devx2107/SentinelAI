@@ -13,7 +13,7 @@ from services.stats import entry_stats, event_summary
 from services.system import system_status
 from services.insights import security_insights
 from services.reviews import list_reviews, save_review
-from services.incidents import list_incidents, save_incident
+from services.incidents import incident_history, list_incidents, save_incident
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -117,6 +117,11 @@ def incidents():
 @api_v1.post('/incidents')
 def create_incident():
     return jsonify(save_incident(providers(), body())), 201
+
+
+@api_v1.get('/incidents/<int:incident_id>/history')
+def get_incident_history(incident_id):
+    return jsonify(incident_history(providers(), incident_id, request.args))
 
 
 @api_v1.patch('/incidents/<int:incident_id>')
