@@ -2,7 +2,7 @@
 
 Tracks which nodes are currently online and what capabilities they've
 announced, by listening to MQTT status/heartbeat topics. This is the
-hub's live view of the network â€” the `database.models.device` module
+hub's live view of the network — the `database.models.device` module
 is the durable backing store, updated from here.
 """
 

@@ -10,6 +10,10 @@ and critical counts over the last hour, denied card scans, the current 24-hour
 event total compared with the preceding 24 hours, and the most active nodes.
 Links open the matching event filters or device details.
 
+The panel also flags nodes with three or more denied RFID scans in the last
+hour, showing up to five nodes and linking to the matching events. This is a
+fixed triage threshold, not proof of an attack.
+
 Connection alerts identify stale/offline devices and a disconnected live MQTT
 broker. These are deterministic summaries of recorded data, not an AI risk
 score or an acknowledgement system. Each time window is half-open (inclusive

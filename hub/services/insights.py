@@ -28,6 +28,10 @@ def security_insights(providers):
             COALESCE(SUM(severity IN ('warning', 'critical')), 0) AS attention_events
             FROM events WHERE julianday(timestamp) >= julianday(?) AND julianday(timestamp) < julianday(?)
             GROUP BY node_id ORDER BY events DESC, node_id LIMIT 5''', (day, end))]
+        repeat_denials = [dict(row) for row in connection.execute('''SELECT node_id, COUNT(*) AS attempts
+            FROM events WHERE julianday(timestamp) >= julianday(?) AND julianday(timestamp) < julianday(?)
+            AND sensor = 'rfid_auth' AND status = 'card_denied'
+            GROUP BY node_id HAVING COUNT(*) >= 3 ORDER BY attempts DESC, node_id LIMIT 5''', (hour, end))]
     current, old = counts['events_24h'], counts['events_previous_24h']
     comparison = {'current': current, 'previous': old, 'difference': current - old,
                   'percent_change': round((current - old) / old * 100, 1) if old else None}
@@ -43,6 +47,13 @@ def security_insights(providers):
         alerts.append(dict(id='access-denied', severity='warning', title='Recent access attempts were denied',
             detail=f"{counts['cards_denied_1h']} denied card scans in the last hour.",
             href='/events?' + urlencode({'sensor': 'rfid_auth', 'status': 'card_denied', 'since': hour})))
+    for entry in repeat_denials:
+        node_id, attempts = entry['node_id'], entry['attempts']
+        alerts.append(dict(id='repeat-denials-' + node_id, severity='warning',
+            title=f'Repeated denied card scans at {node_id}',
+            detail=f'{attempts} denied scans in the last hour. Review the activity for context.',
+            href='/events?' + urlencode({'node_id': node_id, 'sensor': 'rfid_auth',
+                                       'status': 'card_denied', 'since': hour, 'until': end})))
     for device in list_devices(providers):
         if device['effective_status'] in ('offline', 'stale'):
             alerts.append(dict(id='device-' + device['node_id'], severity='warning',
