@@ -105,29 +105,43 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
 }
 
 export function IncidentsPage() {
-  const query = useQuery<{ incidents: Incident[] }>("/incidents");
   const [editor, setEditor] = useState<Incident | null | undefined>(undefined);
   const [needle, setNeedle] = useState("");
   const [status, setStatus] = useState("");
+  const [filters, setFilters] = useState("");
+  const [cursors, setCursors] = useState<number[]>([]);
+  const cursor = cursors.at(-1);
+  const query = useQuery<{ incidents: Incident[]; total_matching: number; next_cursor: number | null }>(
+    `/incidents?limit=20&${filters}${cursor ? "&cursor=" + cursor : ""}`,
+  );
   const [notice, setNotice] = useState("");
   if (editor !== undefined) return <CaseEditor incident={editor} close={saved => {
     setEditor(undefined); setNotice(saved ? "Incident saved." : ""); query.reload();
   }} />;
-  const cases = (query.data?.incidents ?? []).filter(item =>
-    (!status || item.state === status) && item.title.toLowerCase().includes(needle.trim().toLowerCase()));
+  const cases = query.data?.incidents ?? [];
   return <>
-    <div className="review-heading"><div><h1>Incidents</h1><p>Investigate the newest 200 cases on this hub.</p></div>
+    <div className="review-heading"><div><h1>Incidents</h1><p>Search and investigate cases on this hub.</p></div>
       <div className="review-actions"><button onClick={query.reload}>Refresh</button><button className="primary" onClick={() => setEditor(null)}>New incident</button></div></div>
     {notice && <p role="status">{notice}</p>}
     <Panel title="Case directory">
-      <div className="case-filters"><label>Search case titles<input value={needle} onChange={e => setNeedle(e.target.value)} /></label>
+      <form className="case-filters" onSubmit={event => {
+        event.preventDefault();
+        setCursors([]);
+        setFilters(new URLSearchParams({ q: needle.trim(), state: status }).toString());
+      }}><label>Search case titles<input maxLength={120} value={needle} onChange={e => setNeedle(e.target.value)} /></label>
         <label>Case status<select value={status} onChange={e => setStatus(e.target.value)}><option value="">All cases</option><option value="open">Open</option><option value="closed">Closed</option></select></label>
-      </div>
+        <button>Search cases</button>
+      </form>
       <State loading={query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
+        {query.data && <p>{query.data.total_matching} matching cases</p>}
         {query.data && !cases.length && <p>No matching cases.</p>}
         {cases.map(item => <button key={item.id} className="case-row" onClick={() => setEditor(item)}>
           <strong>{item.title}</strong><span>{readable(item.state)} · {item.events.length} events</span><small>Updated {absolute(item.updated_at)}</small>
         </button>)}
+        <div className="review-pagination">
+          <button disabled={!cursor || query.loading} onClick={() => setCursors(previous => previous.slice(0, -1))}>Previous cases</button>
+          <button disabled={!query.data?.next_cursor || query.loading} onClick={() => setCursors(previous => [...previous, query.data!.next_cursor!])}>Next cases</button>
+        </div>
       </State>
     </Panel>
   </>;

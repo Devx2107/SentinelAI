@@ -20,3 +20,21 @@ def test_incident_lifecycle_and_conflicts(app):
     assert client.post('/api/v1/incidents', headers=AUTH, json={**data, 'event_ids': [999999]}).status_code == 400
     assert len(client.get('/api/v1/incidents', headers=AUTH).json['incidents']) == 1
 
+
+def test_incident_search_and_pagination_include_older_cases(app):
+    with app.extensions['sentinel_providers'].store.connection(write=True) as conn:
+        for index in range(215):
+            conn.execute(
+                "INSERT INTO incidents (title,state,note,created_at,updated_at) VALUES (?,?,?,?,?)",
+                (f"Case {index}", 'open' if index % 2 == 0 else 'closed', '', '2026-01-01', '2026-01-01'))
+    client = app.test_client()
+    first = client.get('/api/v1/incidents?state=open&limit=3', headers=AUTH).json
+    assert first['total_matching'] == 108
+    second = client.get('/api/v1/incidents', headers=AUTH,
+                        query_string={'state': 'open', 'limit': 3, 'cursor': first['next_cursor']}).json
+    assert {item['id'] for item in first['incidents']}.isdisjoint(item['id'] for item in second['incidents'])
+    older = client.get('/api/v1/incidents', headers=AUTH,
+                       query_string={'q': 'Case 0', 'state': 'open'}).json
+    assert older['total_matching'] == 1 and older['incidents'][0]['title'] == 'Case 0'
+    assert client.get('/api/v1/incidents?state=bad', headers=AUTH).status_code == 400
+    assert client.get('/api/v1/incidents?cursor=0', headers=AUTH).status_code == 400
