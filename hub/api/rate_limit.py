@@ -23,5 +23,5 @@ class WriteLimiter:
             while hits and now - hits[0] >= self.window:
                 hits.popleft()
             if len(hits) >= self.limit:
-                raise ServiceError('rate_limited', 'Too many card writes. Retry in one minute.', 429)
+                raise ServiceError('rate_limited', 'Too many writes. Retry in one minute.', 429)
             hits.append(now)

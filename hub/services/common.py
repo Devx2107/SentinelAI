@@ -52,6 +52,7 @@ class Store:
     def connection(self, write=False):
         conn = sqlite3.connect(self.path.as_uri() + '?mode=rw', uri=True, timeout=5)
         conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA foreign_keys = ON')
         try:
             if write:
                 conn.execute('BEGIN IMMEDIATE')

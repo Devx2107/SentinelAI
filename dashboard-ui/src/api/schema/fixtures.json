@@ -129,7 +129,12 @@
   "devices": {
     "devices": [
       {
-        "capabilities": ["pir", "camera", "entry_monitor", "rfid"],
+        "capabilities": [
+          "pir",
+          "camera",
+          "entry_monitor",
+          "rfid"
+        ],
         "effective_status": "online",
         "last_seen": "2026-10-13T11:59:55Z",
         "node_id": "hub",
@@ -137,7 +142,9 @@
         "status": "online"
       },
       {
-        "capabilities": ["pir"],
+        "capabilities": [
+          "pir"
+        ],
         "effective_status": "online",
         "last_seen": "2026-10-13T11:59:48Z",
         "node_id": "node-zero-01",
@@ -145,7 +152,9 @@
         "status": "online"
       },
       {
-        "capabilities": ["pir"],
+        "capabilities": [
+          "pir"
+        ],
         "effective_status": "offline",
         "last_seen": "2026-10-13T09:00:00Z",
         "node_id": "node-zero-02",
@@ -155,7 +164,12 @@
     ]
   },
   "deviceDetail": {
-    "capabilities": ["pir", "camera", "entry_monitor", "rfid"],
+    "capabilities": [
+      "pir",
+      "camera",
+      "entry_monitor",
+      "rfid"
+    ],
     "effective_status": "online",
     "last_seen": "2026-10-13T11:59:55Z",
     "node_id": "hub",
@@ -786,7 +800,7 @@
       "devices": 3,
       "events": 800,
       "path_basename": "fixture.db",
-      "size_bytes": 172032
+      "size_bytes": 176128
     },
     "mode": "demo",
     "mqtt_connected": null,
@@ -831,6 +845,51 @@
       }
     ]
   },
+  "reviews": {
+    "counts": {
+      "open": 195,
+      "resolved": 0
+    },
+    "items": [
+      {
+        "event": {
+          "confidence": 0.602,
+          "id": 800,
+          "message": "DEMO: person confirmed at front entry",
+          "node_id": "hub",
+          "sensor": "entry_monitor",
+          "severity": "warning",
+          "status": "person_confirmed",
+          "timestamp": "2026-10-13T11:50:35Z"
+        },
+        "review": {
+          "note": "",
+          "revision": 0,
+          "state": "open",
+          "updated_at": null
+        }
+      },
+      {
+        "event": {
+          "confidence": 0.715,
+          "id": 791,
+          "message": "DEMO: person confirmed at front entry",
+          "node_id": "hub",
+          "sensor": "entry_monitor",
+          "severity": "warning",
+          "status": "person_confirmed",
+          "timestamp": "2026-10-13T09:05:12Z"
+        },
+        "review": {
+          "note": "",
+          "revision": 0,
+          "state": "open",
+          "updated_at": null
+        }
+      }
+    ],
+    "next_cursor": 791
+  },
   "event": {
     "confidence": 0.602,
     "id": 800,
@@ -842,7 +901,12 @@
     "timestamp": "2026-10-13T11:50:35Z"
   },
   "device": {
-    "capabilities": ["pir", "camera", "entry_monitor", "rfid"],
+    "capabilities": [
+      "pir",
+      "camera",
+      "entry_monitor",
+      "rfid"
+    ],
     "effective_status": "online",
     "last_seen": "2026-10-13T11:59:55Z",
     "node_id": "hub",
@@ -861,6 +925,30 @@
     "error": {
       "code": "unauthorized",
       "message": "Valid dashboard credentials are required."
+    }
+  },
+  "review": {
+    "note": "",
+    "revision": 0,
+    "state": "open",
+    "updated_at": null
+  },
+  "reviewItem": {
+    "event": {
+      "confidence": 0.602,
+      "id": 800,
+      "message": "DEMO: person confirmed at front entry",
+      "node_id": "hub",
+      "sensor": "entry_monitor",
+      "severity": "warning",
+      "status": "person_confirmed",
+      "timestamp": "2026-10-13T11:50:35Z"
+    },
+    "review": {
+      "note": "",
+      "revision": 0,
+      "state": "open",
+      "updated_at": null
     }
   }
 }

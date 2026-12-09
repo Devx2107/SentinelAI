@@ -52,6 +52,8 @@ export function responseContract(path: string, method = "GET") {
     route.startsWith("/rfid/cards/")
   )
     return "card";
+  if (route.startsWith("/reviews/")) return "review";
+  if (route === "/reviews") return "reviews";
   if (route.startsWith("/devices/")) return "deviceDetail";
   return (
     {
