@@ -19,6 +19,25 @@ def test_incident_lifecycle_and_conflicts(app):
     assert case['state'] == 'closed' and len(case['events']) == 1
     assert client.post('/api/v1/incidents', headers=AUTH, json={**data, 'event_ids': [999999]}).status_code == 400
     assert len(client.get('/api/v1/incidents', headers=AUTH).json['incidents']) == 1
+    history = client.get(f'/api/v1/incidents/{incident_id}/history', headers=AUTH).json
+    assert [item['revision'] for item in history['items']] == [2, 1]
+    assert history['items'][0]['state'] == 'closed'
+    assert set(history['items'][1]['event_ids']) == set(ids)
+    assert client.get('/api/v1/incidents/999999/history', headers=AUTH).status_code == 404
+
+
+def test_existing_incident_history_starts_with_state_before_first_edit(app):
+    with app.extensions['sentinel_providers'].store.connection(write=True) as conn:
+        case_id = conn.execute(
+            "INSERT INTO incidents (title,state,note,revision,created_at,updated_at) VALUES (?,?,?,?,?,?)",
+            ('Existing', 'open', 'Old note', 7, '2026-01-01', '2026-01-02')).lastrowid
+    client = app.test_client()
+    assert client.get(f'/api/v1/incidents/{case_id}/history', headers=AUTH).json['items'] == []
+    payload = {'title': 'Changed', 'state': 'closed', 'note': '', 'event_ids': [], 'revision': 7}
+    assert client.patch(f'/api/v1/incidents/{case_id}', headers=AUTH, json=payload).status_code == 200
+    history = client.get(f'/api/v1/incidents/{case_id}/history', headers=AUTH).json['items']
+    assert [item['revision'] for item in history] == [8, 7]
+    assert history[1]['note'] == 'Old note'
 
 
 def test_incident_search_and_pagination_include_older_cases(app):

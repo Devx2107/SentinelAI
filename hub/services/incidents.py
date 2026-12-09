@@ -1,4 +1,5 @@
 """Operator-managed incident cases and their recorded events."""
+import json
 from services.common import ServiceError, integer, iso
 
 
@@ -40,6 +41,22 @@ def list_incidents(providers, args=None):
             'next_cursor': result[-1]['id'] if has_more else None}
 
 
+def incident_history(providers, incident_id, args):
+    cursor = args.get('cursor')
+    cursor = integer(cursor, 'cursor', maximum=9223372036854775807) if cursor is not None else None
+    with providers.store.connection() as conn:
+        if conn.execute('SELECT 1 FROM incidents WHERE id=?', (incident_id,)).fetchone() is None:
+            raise ServiceError('not_found', 'Incident not found.', 404)
+        rows = conn.execute(
+            'SELECT revision,title,state,note,event_ids,updated_at FROM incident_history '
+            'WHERE incident_id=? AND (? IS NULL OR revision < ?) ORDER BY revision DESC LIMIT 51',
+            (incident_id, cursor, cursor)).fetchall()
+    items = [dict(row) for row in rows[:50]]
+    for item in items:
+        item['event_ids'] = json.loads(item['event_ids'])
+    return {'items': items, 'next_cursor': items[-1]['revision'] if len(rows) > 50 else None}
+
+
 def save_incident(providers, data, incident_id=None):
     keys = {'title', 'state', 'note', 'event_ids'}
     if incident_id is not None:
@@ -55,8 +72,9 @@ def save_incident(providers, data, incident_id=None):
         raise ServiceError('invalid_body', 'Provide a title, state, note, and up to 100 distinct event IDs.')
     now = iso(providers.clock())
     with providers.store.connection(write=True) as conn:
+        existing = None
         if incident_id is not None:
-            existing = conn.execute('SELECT revision FROM incidents WHERE id=?', (incident_id,)).fetchone()
+            existing = conn.execute('SELECT * FROM incidents WHERE id=?', (incident_id,)).fetchone()
             if existing is None:
                 raise ServiceError('not_found', 'Incident not found.', 404)
             if existing['revision'] != data['revision']:
@@ -70,9 +88,20 @@ def save_incident(providers, data, incident_id=None):
                 (data['title'].strip(), data['state'], data['note'], now, now))
             incident_id = cursor.lastrowid
         else:
+            previous_ids = [row['event_id'] for row in conn.execute(
+                'SELECT event_id FROM incident_events WHERE incident_id=? ORDER BY event_id', (incident_id,))]
+            conn.execute('''INSERT OR IGNORE INTO incident_history
+                (incident_id,revision,title,state,note,event_ids,updated_at) VALUES (?,?,?,?,?,?,?)''',
+                (incident_id, existing['revision'], existing['title'], existing['state'],
+                 existing['note'], json.dumps(previous_ids), existing['updated_at']))
             conn.execute('UPDATE incidents SET title=?,state=?,note=?,revision=revision+1,updated_at=? WHERE id=?',
                          (data['title'].strip(), data['state'], data['note'], now, incident_id))
             conn.execute('DELETE FROM incident_events WHERE incident_id=?', (incident_id,))
         conn.executemany('INSERT INTO incident_events (incident_id,event_id) VALUES (?,?)',
                          [(incident_id, event_id) for event_id in data['event_ids']])
+        revision = existing['revision'] + 1 if existing is not None else 1
+        conn.execute('''INSERT INTO incident_history
+            (incident_id,revision,title,state,note,event_ids,updated_at) VALUES (?,?,?,?,?,?,?)''',
+            (incident_id, revision, data['title'].strip(), data['state'], data['note'],
+             json.dumps(sorted(data['event_ids'])), now))
     return {'id': incident_id}
