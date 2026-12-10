@@ -14,7 +14,7 @@ from services.system import system_status
 from services.insights import security_insights
 from services.reviews import list_reviews, save_review
 from services.incidents import get_incident, incident_history, incident_report, list_incidents, related_events, save_incident
-from services.retention import retention_preview
+from services.retention import purge_events, retention_preview
 from services.activity_analysis import activity_analysis
 from services.notification_preview import notification_preview
 from services.search import global_search
@@ -52,7 +52,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists')):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -114,6 +114,11 @@ def get_overview():
 @api_v1.get('/retention/preview')
 def preview_retention():
     return jsonify(retention_preview(providers(), request.args.get('before')))
+
+
+@api_v1.post('/retention/purge')
+def purge_retention():
+    return jsonify(purge_events(providers(), body()))
 
 
 @api_v1.get('/insights')
