@@ -39,6 +39,19 @@ CREATE TABLE IF NOT EXISTS notification_delivery (
     reason TEXT NOT NULL,
     recorded_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS shift_handoffs (
+    id INTEGER PRIMARY KEY,
+    request_id TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    author TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    period TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    snapshot TEXT NOT NULL,
+    acknowledged_at TEXT,
+    acknowledged_by TEXT
+);
+
 CREATE TABLE IF NOT EXISTS notification_tests (
     id TEXT PRIMARY KEY,
     status TEXT NOT NULL,
