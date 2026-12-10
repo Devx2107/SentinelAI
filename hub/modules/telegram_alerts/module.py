@@ -51,7 +51,9 @@ class TelegramAlertsModule(BaseModule):
             if not self._settings.enabled:
                 logger.info("Telegram alerts are not configured; module idle")
                 return
-            self._sender = TelegramSender(self._settings.bot_token, self._settings.chat_id)
+            from services.notification_delivery import record_delivery
+            self._sender = TelegramSender(self._settings.bot_token, self._settings.chat_id,
+                                          record_outcome=record_delivery)
         if self._policy is None:
             try:
                 self._policy = AlertPolicy(
