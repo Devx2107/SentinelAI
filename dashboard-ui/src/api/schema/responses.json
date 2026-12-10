@@ -687,6 +687,7 @@
       ],
       "additionalProperties": false
     },
+    "deviceStatusHistory": {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}, "previous_status": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "status": {"type": "string"}, "recorded_at": {"type": "string"}}, "required": ["id", "previous_status", "status", "recorded_at"], "additionalProperties": false}}, "next_cursor": {"anyOf": [{"type": "integer"}, {"type": "null"}]}}, "required": ["items", "next_cursor"], "additionalProperties": false},
     "review": {"type": "object", "properties": {"state": {"enum": ["open", "resolved"]}, "note": {"type": "string"}, "revision": {"type": "integer"}, "updated_at": {"anyOf": [{"type": "string"}, {"type": "null"}]}}, "required": ["state", "note", "revision", "updated_at"], "additionalProperties": false},
     "reviewItem": {"type": "object", "properties": {"event": {"$ref": "#/$defs/event"}, "review": {"$ref": "#/$defs/review"}}, "required": ["event", "review"], "additionalProperties": false},
     "reviews": {"type": "object", "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/reviewItem"}}, "counts": {"type": "object", "properties": {"open": {"type": "integer"}, "resolved": {"type": "integer"}}, "required": ["open", "resolved"], "additionalProperties": false}, "next_cursor": {"anyOf": [{"type": "integer"}, {"type": "null"}]}}, "required": ["items", "counts", "next_cursor"], "additionalProperties": false}
