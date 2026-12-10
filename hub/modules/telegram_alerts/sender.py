@@ -70,13 +70,15 @@ class TelegramSender:
         queue_size: int = 50,
         retry_delays: tuple[float, ...] = (1.0, 3.0, 10.0),
         record_outcome: Optional[Callable[[str, str], None]] = None,
+        record_test_outcome: Optional[Callable[[str, str, str], None]] = None,
     ) -> None:
         self._token = token
         self._chat_id = chat_id
         self._bot_factory = bot_factory or default_bot_factory
         self._retry_delays = retry_delays
         self._record_outcome = record_outcome
-        self._queue: queue.Queue[str] = queue.Queue(maxsize=queue_size)
+        self._record_test_outcome = record_test_outcome
+        self._queue: queue.Queue[tuple[str, Optional[str]]] = queue.Queue(maxsize=queue_size)
         self._stop = threading.Event()
         self._disabled = False
         self._thread: Optional[threading.Thread] = None
@@ -84,12 +86,35 @@ class TelegramSender:
 
     # -- public API -----------------------------------------------------
 
-    def _record(self, status: str, reason: str) -> None:
+    def _record(self, status: str, reason: str, test_id: Optional[str] = None) -> None:
         if self._record_outcome is not None:
             try:
                 self._record_outcome(status, reason)
             except Exception as exc:
                 logger.warning("Could not record notification outcome (%s)", type(exc).__name__)
+        if test_id and self._record_test_outcome is not None:
+            try:
+                self._record_test_outcome(test_id, status, reason)
+            except Exception as exc:
+                logger.warning("Could not record test outcome (%s)", type(exc).__name__)
+
+    def _resolve_pending_tests(self, reason: str) -> None:
+        ordinary = []
+        while True:
+            try:
+                item = self._queue.get_nowait()
+            except queue.Empty:
+                break
+            if item[1] is None:
+                ordinary.append(item)
+            else:
+                self._record("dropped", reason, item[1])
+        for item in ordinary:
+            try:
+                self._queue.put_nowait(item)
+            except queue.Full:
+                self.dropped += 1
+                self._record("dropped", "queue_full")
 
     def start(self) -> None:
         if self._thread is not None:
@@ -100,25 +125,25 @@ class TelegramSender:
         )
         self._thread.start()
 
-    def submit(self, text: str) -> bool:
+    def submit(self, text: str, test_id: Optional[str] = None) -> bool:
         """Queue a message without blocking. Drops the oldest one when full."""
-        if self._disabled:
+        if self._disabled or (test_id is not None and self._stop.is_set()):
             return False
         try:
-            self._queue.put_nowait(text)
+            self._queue.put_nowait((text, test_id))
         except queue.Full:
             try:
-                self._queue.get_nowait()
-                self._record("dropped", "queue_full")
+                _, dropped_test_id = self._queue.get_nowait()
+                self._record("dropped", "queue_full", dropped_test_id)
             except queue.Empty:
                 pass
             self.dropped += 1
             logger.warning("Telegram queue full; dropped the oldest pending alert")
             try:
-                self._queue.put_nowait(text)
+                self._queue.put_nowait((text, test_id))
             except queue.Full:
                 self.dropped += 1
-                self._record("dropped", "queue_full")
+                self._record("dropped", "queue_full", test_id)
                 return False
         return True
 
@@ -141,6 +166,7 @@ class TelegramSender:
         except Exception:
             self._disabled = True
             self._record("unavailable", "worker_error")
+            self._resolve_pending_tests("sender_unavailable")
             logger.exception("Telegram sender stopped unexpectedly")
 
     def _redact(self, text: str) -> str:
@@ -155,6 +181,7 @@ class TelegramSender:
         except Exception as exc:
             self._disabled = True
             self._record("unavailable", "initialization_failed")
+            self._resolve_pending_tests("sender_unavailable")
             logger.error("Telegram alerts unavailable: %s", self._describe(exc))
             return
 
@@ -175,16 +202,17 @@ class TelegramSender:
                 )
 
             while not self._stop.is_set() and not self._disabled:
-                text = await asyncio.to_thread(self._next_text)
-                if text is not None:
-                    await self._deliver(bot, text)
+                item = await asyncio.to_thread(self._next_text)
+                if item is not None:
+                    await self._deliver(bot, *item)
         finally:
+            self._resolve_pending_tests("interrupted" if self._stop.is_set() else "sender_unavailable")
             try:
                 await bot.shutdown()
             except Exception:
                 logger.debug("Telegram bot shutdown failed", exc_info=True)
 
-    def _next_text(self) -> Optional[str]:
+    def _next_text(self) -> Optional[tuple[str, Optional[str]]]:
         try:
             return self._queue.get(timeout=0.25)
         except queue.Empty:
@@ -197,26 +225,26 @@ class TelegramSender:
             await asyncio.sleep(step)
             remaining -= step
 
-    async def _deliver(self, bot: Any, text: str) -> bool:
+    async def _deliver(self, bot: Any, text: str, test_id: Optional[str] = None) -> bool:
         attempts = len(self._retry_delays) + 1
         for attempt in range(attempts):
             try:
                 await bot.send_message(chat_id=self._chat_id, text=text)
-                self._record("delivered", "accepted")
+                self._record("delivered", "accepted", test_id)
                 return True
             except Exception as exc:
                 kind, wait = classify_error(exc)
                 if kind == "fatal":
                     self._disabled = True
-                    self._record("failed", "invalid_token")
+                    self._record("failed", "invalid_token", test_id)
                     logger.error("Telegram bot token was rejected; alerts disabled")
                     return False
                 if kind == "permanent":
-                    self._record("failed", "rejected")
+                    self._record("failed", "rejected", test_id)
                     logger.warning("Telegram rejected an alert: %s", self._describe(exc))
                     return False
                 if attempt + 1 >= attempts or self._stop.is_set():
-                    self._record("failed", "interrupted" if self._stop.is_set() else "retries_exhausted")
+                    self._record("failed", "interrupted" if self._stop.is_set() else "retries_exhausted", test_id)
                     logger.warning(
                         "Giving up on a Telegram alert after %d attempt(s): %s",
                         attempt + 1,
