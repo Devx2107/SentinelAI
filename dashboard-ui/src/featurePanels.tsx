@@ -12,6 +12,7 @@ import type { Insights } from "./api/types";
 import { useQuery } from "./hooks";
 import { Icon, Modal, Panel, Pill, State } from "./components";
 import { absolute } from "./api/helpers";
+import { validateContract } from "./api/contracts";
 
 type RetentionPreview = {
   before: string; events: number; reviews: number; incident_links: number; incidents: number;
@@ -413,6 +414,62 @@ export function BackupPanel({ mode }: { mode: "demo" | "live" }) {
           Download started: {saved}
         </p>
       )}
+      <BackupInspection />
     </Panel>
   );
+}
+
+type BackupInspectionResult = {
+  integrity: string; compatible: boolean; missing_or_incompatible: string[];
+  counts: Record<string, number>; size_bytes: number;
+};
+
+function BackupInspection() {
+  const [file, setFile] = useState<File | null>(null);
+  const [result, setResult] = useState<BackupInspectionResult | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  async function inspect(event: FormEvent) {
+    event.preventDefault();
+    if (!file) return;
+    setError(""); setResult(null);
+    if (file.size > 19 * 1024 * 1024) {
+      setError("Choose a backup no larger than 19 MiB.");
+      return;
+    }
+    setBusy(true);
+    const controller = new AbortController();
+    active.current = controller;
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch("/api/v1/backup/inspect", { method: "POST", headers: authHeaders(), body: form, signal: controller.signal });
+      if (response.status === 401) window.dispatchEvent(new Event("sentinel-unauthorized"));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error?.message || "Could not inspect backup.");
+      if (!validateContract(data, "backupInspection")) throw new Error("The hub returned an unexpected inspection response.");
+      setResult(data as BackupInspectionResult);
+    } catch (err) {
+      if (!controller.signal.aborted) setError((err as Error).message || "Could not inspect backup.");
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  return <div className="backup-message">
+    <h3>Inspect a backup</h3>
+    <p>Run a SQLite quick check and check required core table columns in a backup up to 19 MiB.</p>
+    <form className="case-filters" onSubmit={inspect}>
+      <label>Backup file<input type="file" accept=".sqlite3,.sqlite,.db" disabled={busy}
+        onChange={event => { setFile(event.target.files?.[0] ?? null); setResult(null); setError(""); }} /></label>
+      <button disabled={!file || busy}>{busy ? "Inspecting…" : "Inspect backup"}</button>
+    </form>
+    {error && <p role="alert" className="inline-error">{error}</p>}
+    {result && <div role="status">
+      <p>SQLite quick check passed · {(result.size_bytes / 1024).toFixed(1)} KiB</p>
+      <p>{result.compatible ? "Required core table columns are present." : `Missing or incompatible core tables: ${result.missing_or_incompatible.join(", ")}.`}</p>
+      {Object.entries(result.counts).map(([name, count]) => <p key={name}>{name}: {count}</p>)}
+    </div>}
+  </div>;
 }
