@@ -3,6 +3,7 @@ import { api } from "./api/client";
 import { Panel, State } from "./components";
 import { useQuery } from "./hooks";
 import { absolute } from "./api/helpers";
+import { PlaybookApply } from "./playbookApply";
 
 type Task = { id: number; description: string; completed: number; revision: number; due_at: string | null };
 
@@ -22,6 +23,7 @@ export function IncidentTasks({ incidentId }: { incidentId: number }) {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showPlaybooks, setShowPlaybooks] = useState(false);
   async function add(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -81,6 +83,9 @@ export function IncidentTasks({ incidentId }: { incidentId: number }) {
           <button disabled={busy || query.loading || !description.trim() || query.data.tasks.length >= 100}>Add task</button>
         </form>
         {query.data.tasks.length >= 100 && <p className="muted">This case has reached its limit of 100 tasks.</p>}
+        <button type="button" aria-expanded={showPlaybooks} disabled={busy || query.data.tasks.length >= 100}
+          onClick={() => setShowPlaybooks(!showPlaybooks)}>{showPlaybooks ? "Hide playbooks" : "Apply playbook"}</button>
+        {showPlaybooks && <PlaybookApply incidentId={incidentId} saved={() => { setShowPlaybooks(false); query.reload(); }} />}
       </>}
     </State>
     {error && <p className="inline-error" role="alert">{error}</p>}

@@ -26,6 +26,7 @@ from services.fleet_health import fleet_health
 from services.watchlists import list_watchlists, save_watchlist
 from services.device_profiles import get_profile, save_profile
 from services.device_groups import list_groups, save_group
+from services.playbooks import apply_playbook, list_playbooks, save_playbook
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -54,7 +55,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/') or request.path.startswith('/api/v1/devices/') or request.path.startswith('/api/v1/device-groups')):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/') or request.path.startswith('/api/v1/devices/') or request.path.startswith('/api/v1/device-groups') or request.path.startswith('/api/v1/playbooks')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -141,6 +142,26 @@ def preview_notifications():
 @api_v1.get('/search')
 def search():
     return jsonify(global_search(providers(), request.args))
+
+
+@api_v1.get('/playbooks')
+def playbooks():
+    return jsonify(list_playbooks(providers()))
+
+
+@api_v1.post('/playbooks')
+def create_playbook():
+    return jsonify(save_playbook(providers(), body())), 201
+
+
+@api_v1.patch('/playbooks/<int:playbook_id>')
+def update_playbook(playbook_id):
+    return jsonify(save_playbook(providers(), body(), playbook_id))
+
+
+@api_v1.post('/incidents/<int:incident_id>/playbook-applications')
+def apply_incident_playbook(incident_id):
+    return jsonify(apply_playbook(providers(), incident_id, body()))
 
 
 @api_v1.get('/watchlists')
