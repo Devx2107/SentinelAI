@@ -58,6 +58,39 @@ function EventPicker({ selected, add }: { selected: EventRecord[]; add: (event: 
 
 type HistoryEntry = { revision: number; title: string; state: string; note: string; event_ids: number[]; updated_at: string };
 
+function RelatedEvents({ incidentId, selected, add }: { incidentId: number; selected: EventRecord[]; add: (event: EventRecord) => void }) {
+  const [minutes, setMinutes] = useState("15");
+  const [cursors, setCursors] = useState<number[]>([]);
+  const cursor = cursors.at(-1);
+  const query = useQuery<{ items: EventRecord[]; anchors: number; next_cursor: number | null }>(
+    `/incidents/${incidentId}/related-events?minutes=${minutes}${cursor ? "&cursor=" + cursor : ""}`,
+  );
+  return <section aria-label="Related activity" className="case-picker">
+    <h3>Related activity</h3>
+    <p className="muted">Events from the same devices near saved case events. Save changes to update the reference events.</p>
+    <label>Time window <select value={minutes} onChange={event => { setMinutes(event.target.value); setCursors([]); }}>
+      <option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option>
+    </select></label>
+    <State loading={!query.data && query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
+      {query.data && <>
+        {!query.data.anchors && <p>Save a case with a timestamped event to find related activity.</p>}
+        {query.data.anchors > 0 && !query.data.items.length && <p>No related events found in this window.</p>}
+        {query.data.items.map(event => {
+          const linked = selected.some(item => item.id === event.id);
+          return <div className="case-event" key={event.id}><EventDetails event={event} /><Pill value={event.severity} />
+            <button type="button" aria-label={`${linked ? "Linked" : "Link"} related event ${event.id}`}
+              disabled={linked || selected.length >= 100 || query.loading} onClick={() => add(event)}>{linked ? "Linked" : "Link"}</button>
+          </div>;
+        })}
+        <div className="review-pagination">
+          <button disabled={!cursor || query.loading} onClick={() => setCursors(previous => previous.slice(0, -1))}>Previous related events</button>
+          <button disabled={!query.data.next_cursor || query.loading} onClick={() => setCursors(previous => [...previous, query.data!.next_cursor!])}>Next related events</button>
+        </div>
+      </>}
+    </State>
+  </section>;
+}
+
 function CaseHistory({ id }: { id: number }) {
   const [cursors, setCursors] = useState<number[]>([]);
   const cursor = cursors.at(-1);
@@ -88,6 +121,7 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
   const [note, setNote] = useState(incident?.note ?? "");
   const [events, setEvents] = useState(incident?.events ?? []);
   const [picker, setPicker] = useState(false);
+  const [related, setRelated] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -148,6 +182,10 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
         <button aria-expanded={picker} onClick={() => setPicker(!picker)}>{picker ? "Hide event search" : "Find events"}</button>
         {picker && <EventPicker selected={events} add={event => setEvents(previous =>
           previous.length >= 100 || previous.some(item => item.id === event.id) ? previous : [...previous, event])} />}
+        {incident && <><button type="button" aria-expanded={related} onClick={() => setRelated(!related)}>
+          {related ? "Hide related activity" : "Explore related activity"}
+        </button>{related && <RelatedEvents incidentId={incident.id} selected={events} add={event => setEvents(previous =>
+          previous.length >= 100 || previous.some(item => item.id === event.id) ? previous : [...previous, event])} />}</>}
       </Panel>
     </fieldset>
     {incident && <IncidentTasks incidentId={incident.id} />}
