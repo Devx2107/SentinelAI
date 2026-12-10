@@ -119,6 +119,19 @@ CREATE TABLE IF NOT EXISTS device_profiles (
     revision INTEGER NOT NULL DEFAULT 1,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS device_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS device_group_members (
+    group_id INTEGER NOT NULL REFERENCES device_groups(id) ON DELETE CASCADE,
+    node_id TEXT NOT NULL REFERENCES devices(node_id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, node_id)
+);
 
 CREATE TABLE IF NOT EXISTS known_cards (
     card_uid TEXT PRIMARY KEY,
