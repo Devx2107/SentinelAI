@@ -70,6 +70,7 @@ export function responseContract(path: string, method = "GET") {
       "/rfid/activity": "activity",
       "/entry-monitor/stats": "entryStats",
       "/system": "system",
+      "/notifications/delivery": "notificationDelivery",
       "/health": "health",
       "/insights": "insights",
     } as Record<string, string>
