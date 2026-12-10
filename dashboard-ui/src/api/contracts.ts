@@ -54,6 +54,7 @@ export function responseContract(path: string, method = "GET") {
     return "card";
   if (route.startsWith("/reviews/")) return "review";
   if (route === "/reviews") return "reviews";
+  if (/^\/devices\/[^/]+\/status-history$/.test(route)) return "deviceStatusHistory";
   if (route.startsWith("/devices/")) return "deviceDetail";
   return (
     {
