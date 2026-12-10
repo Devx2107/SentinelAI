@@ -89,6 +89,8 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const dirty = title !== (incident?.title ?? "") || note !== (incident?.note ?? "") || state !== (incident?.state ?? "open")
     || events.map(e => e.id).join() !== (incident?.events ?? []).map(e => e.id).join();
   async function save(e: FormEvent) {
@@ -104,6 +106,24 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
+    }
+  }
+  async function exportReport() {
+    if (!incident) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      const report = await api<unknown>(`/incidents/${incident.id}/report`);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `sentinel-incident-${incident.id}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setExportError((err as Error).message);
+    } finally {
+      setExporting(false);
     }
   }
   return <>
@@ -128,7 +148,10 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
           previous.length >= 100 || previous.some(item => item.id === event.id) ? previous : [...previous, event])} />}
       </Panel>
     </fieldset>
-    {incident && <><button aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>
+    {incident && <><button disabled={exporting} onClick={exportReport}>{exporting ? "Preparing report…" : "Download saved case report"}</button>
+    {dirty && <p className="muted">The report contains the saved case. Save your changes to include them.</p>}
+    {exportError && <p className="inline-error" role="alert">{exportError}</p>}
+    <button aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>
       {showHistory ? "Hide case history" : "View case history"}
     </button>{showHistory && <CaseHistory id={incident.id} />}</>}
   </>;
