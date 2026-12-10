@@ -7,6 +7,7 @@ import { Panel, Pill, State } from "./components";
 import { useQuery } from "./hooks";
 import { IncidentTasks } from "./incidentTasks";
 import { IncidentTriage } from "./incidentTriage";
+import { IncidentActivity } from "./incidentActivity";
 import "./incidents.css";
 
 type Incident = { id: number; title: string; state: "open" | "closed"; note: string; revision: number; updated_at: string; events: EventRecord[]; priority?: string; category?: string };
@@ -126,6 +127,7 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const dirty = title !== (incident?.title ?? "") || note !== (incident?.note ?? "") || state !== (incident?.state ?? "open")
@@ -191,6 +193,9 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
     </fieldset>
     {incident && <IncidentTriage incidentId={incident.id} />}
     {incident && <IncidentTasks incidentId={incident.id} />}
+    {incident && <><button type="button" aria-expanded={showActivity} onClick={() => setShowActivity(!showActivity)}>
+      {showActivity ? "Hide activity" : "View activity"}
+    </button>{showActivity && <IncidentActivity incidentId={incident.id} />}</>}
     {incident && <><button disabled={exporting} onClick={exportReport}>{exporting ? "Preparing report…" : "Download saved case report"}</button>
     {dirty && <p className="muted">The report contains the saved case. Save your changes to include them.</p>}
     {exportError && <p className="inline-error" role="alert">{exportError}</p>}

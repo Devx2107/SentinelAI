@@ -2,6 +2,7 @@
 import json
 from services.common import ServiceError, integer, iso
 from services.incident_triage import PRIORITIES
+from services.incident_activity import record_activity
 
 
 def list_incidents(providers, args=None):
@@ -126,10 +127,14 @@ def incident_report(providers, incident_id):
         tasks = [dict(task) for task in conn.execute('''SELECT t.*,s.due_at FROM incident_tasks t
             LEFT JOIN incident_task_schedule s ON s.task_id=t.id
             WHERE t.incident_id=? ORDER BY t.id''', (incident_id,))]
+        activity = [dict(row) for row in conn.execute('''SELECT id,kind,details,created_at FROM incident_activity
+            WHERE incident_id=? ORDER BY id DESC''', (incident_id,))]
     for entry in history:
         entry['event_ids'] = json.loads(entry['event_ids'])
+    for entry in activity:
+        entry['details'] = json.loads(entry['details'])
     return {'format_version': 1, 'generated_at': iso(providers.clock()),
-            'incident': incident, 'events': events, 'history': history, 'tasks': tasks,
+            'incident': incident, 'events': events, 'history': history, 'tasks': tasks, 'activity': activity,
             'triage': dict(triage) if triage else {'priority': 'unassigned', 'category': '', 'revision': 0, 'updated_at': None}}
 
 
@@ -180,4 +185,6 @@ def save_incident(providers, data, incident_id=None):
             (incident_id,revision,title,state,note,event_ids,updated_at) VALUES (?,?,?,?,?,?,?)''',
             (incident_id, revision, data['title'].strip(), data['state'], data['note'],
              json.dumps(sorted(data['event_ids'])), now))
+        record_activity(conn, incident_id, 'case_created' if existing is None else 'case_updated',
+                        {'revision': revision, 'state': data['state'], 'event_count': len(data['event_ids'])}, now)
     return {'id': incident_id}

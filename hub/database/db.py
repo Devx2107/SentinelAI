@@ -79,6 +79,14 @@ CREATE TABLE IF NOT EXISTS incident_triage (
     revision INTEGER NOT NULL DEFAULT 1,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS incident_activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    details TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_incident_activity_case ON incident_activity (incident_id, id);
 
 CREATE TABLE IF NOT EXISTS devices (
     node_id TEXT PRIMARY KEY,

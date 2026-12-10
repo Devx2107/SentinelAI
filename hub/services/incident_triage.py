@@ -1,5 +1,6 @@
 """Shared case classification with optimistic concurrency."""
 from services.common import ServiceError, iso
+from services.incident_activity import record_activity
 
 PRIORITIES = ('unassigned', 'low', 'medium', 'high', 'critical')
 
@@ -31,4 +32,6 @@ def save_triage(providers, incident_id, data):
             VALUES (?,?,?,?,?) ON CONFLICT(incident_id) DO UPDATE SET priority=excluded.priority,
             category=excluded.category,revision=excluded.revision,updated_at=excluded.updated_at''',
             (incident_id, data['priority'], data['category'].strip(), revision + 1, now))
+        record_activity(conn, incident_id, 'classification_updated',
+                        {'priority': data['priority'], 'category': data['category'].strip()}, now)
     return {'priority': data['priority'], 'category': data['category'].strip(), 'revision': revision + 1, 'updated_at': now}
