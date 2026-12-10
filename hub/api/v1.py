@@ -16,6 +16,7 @@ from services.reviews import list_reviews, save_review
 from services.incidents import incident_history, incident_report, list_incidents, save_incident
 from services.retention import retention_preview
 from services.activity_analysis import activity_analysis
+from services.notification_preview import notification_preview
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -116,6 +117,11 @@ def insights():
 @api_v1.get('/activity-analysis')
 def get_activity_analysis():
     return jsonify(activity_analysis(providers(), request.args.get('range', '24h')))
+
+
+@api_v1.get('/notifications/preview')
+def preview_notifications():
+    return jsonify(notification_preview(providers(), request.args))
 
 
 @api_v1.get('/reviews')
