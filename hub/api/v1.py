@@ -18,6 +18,7 @@ from services.retention import retention_preview
 from services.activity_analysis import activity_analysis
 from services.notification_preview import notification_preview
 from services.search import global_search
+from services.incident_tasks import create_task, list_tasks, update_task
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -153,6 +154,21 @@ def get_incident_history(incident_id):
 @api_v1.get('/incidents/<int:incident_id>')
 def incident_detail(incident_id):
     return jsonify(get_incident(providers(), incident_id))
+
+
+@api_v1.get('/incidents/<int:incident_id>/tasks')
+def incident_tasks(incident_id):
+    return jsonify(list_tasks(providers(), incident_id))
+
+
+@api_v1.post('/incidents/<int:incident_id>/tasks')
+def add_incident_task(incident_id):
+    return jsonify(create_task(providers(), incident_id, body())), 201
+
+
+@api_v1.patch('/incidents/<int:incident_id>/tasks/<int:task_id>')
+def update_incident_task(incident_id, task_id):
+    return jsonify(update_task(providers(), incident_id, task_id, body()))
 
 
 @api_v1.get('/incidents/<int:incident_id>/report')
