@@ -25,11 +25,13 @@ import { ReviewsPage } from "./reviews";
 import { IncidentsPage } from "./incidents";
 import { ActivityPage } from "./activity";
 import { NotificationsPage } from "./notifications";
+import { SearchPage } from "./search";
 import "./styles.css";
 import "./features.css";
 import { dashboardVersion } from "./version";
 const nav = [
   ["/", "overview", "Overview"],
+  ["/search", "search", "Search"],
   ["/events", "events", "Events"],
   ["/activity", "overview", "Activity"],
   ["/notifications", "events", "Notifications"],
@@ -242,6 +244,7 @@ function App() {
           )}
           <Routes>
             <Route path="/" element={<OverviewPage {...stream} />} />
+            <Route path="/search" element={<SearchPage />} />
             <Route path="/events" element={<EventsPageView {...stream} />} />
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
