@@ -5,6 +5,26 @@ import { IncidentsPage } from "./incidents";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it("downloads the saved report while keeping an unsaved draft visible", async () => {
+  const incident = { id: 7, revision: 2, title: "Porch", state: "open", note: "", updated_at: "2026-12-01T00:00:00Z", events: [] };
+  const report = { format_version: 1, incident, events: [], history: [] };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
+    ok: true, status: 200, json: async () => url.includes("/report") ? report : { incidents: [incident], total_matching: 1, next_cursor: null },
+  })));
+  const create = vi.fn(() => "blob:report");
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  render(<IncidentsPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /Porch/ }));
+  fireEvent.change(screen.getByLabelText("Investigation notes"), { target: { value: "Unsaved" } });
+  fireEvent.click(screen.getByRole("button", { name: "Download saved case report" }));
+  await waitFor(() => expect(create).toHaveBeenCalledOnce());
+  expect(click).toHaveBeenCalledOnce();
+  expect(screen.getByText(/report contains the saved case/)).toBeTruthy();
+  expect((screen.getByLabelText("Investigation notes") as HTMLTextAreaElement).value).toBe("Unsaved");
+  click.mockRestore();
+});
+
 it("keeps linked events across searches and submits the edited case with its revision", async () => {
   const event = { id: 42, timestamp: "2026-12-01T00:00:00Z", node_id: "porch", sensor: "motion", severity: "warning", status: "motion", message: "Door activity", confidence: null };
   const incident = { id: 1, revision: 3, title: "Door investigation", state: "open", note: "", updated_at: event.timestamp, events: [{ ...event, id: 5 }] };
