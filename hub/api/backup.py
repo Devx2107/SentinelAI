@@ -4,7 +4,7 @@ from threading import BoundedSemaphore
 from flask import Blueprint, Response, current_app, request
 
 from api.rate_limit import WriteLimiter
-from services.backup import create_backup
+from services.backup import create_backup, inspect_backup
 from services.common import ServiceError
 
 backup_bp = Blueprint('backup', __name__)
@@ -61,3 +61,14 @@ def download_backup():
     except BaseException:
         close()
         raise
+
+
+@backup_bp.post('/backup/inspect')
+def verify_backup():
+    current_app.extensions['sentinel_backup_limiter'].check(request.remote_addr or 'unknown')
+    if set(request.files) != {'file'} or request.form:
+        raise ServiceError('invalid_body', 'Upload exactly one backup file.')
+    files = request.files.getlist('file')
+    if len(files) != 1:
+        raise ServiceError('invalid_body', 'Upload exactly one backup file.')
+    return current_app.json.response(inspect_backup(files[0]))
