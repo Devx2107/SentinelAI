@@ -26,3 +26,16 @@ it("adds a task and sends its revision when marking it complete", async () => {
   await waitFor(() => expect(requests).toEqual([{ completed: true, revision: 1 }]));
   await waitFor(() => expect((screen.getByRole("checkbox", { name: "Review footage" }) as HTMLInputElement).checked).toBe(true));
 });
+
+it("saves a due date using the task revision", async () => {
+  const task = { id: 2, description: "Inspect door", completed: 0, revision: 3, due_at: null };
+  let payload: unknown;
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, options?: RequestInit) => {
+    if (options?.method === "PATCH") payload = JSON.parse(String(options.body));
+    return { ok: true, status: 200, json: async () => options?.method ? task : { tasks: [task] } };
+  }));
+  render(<IncidentTasks incidentId={1} />);
+  fireEvent.change(await screen.findByLabelText("Due date for Inspect door"), { target: { value: "2026-12-10T12:30" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save due date" }));
+  await waitFor(() => expect(payload).toEqual({ due_at: new Date("2026-12-10T12:30").toISOString(), revision: 3 }));
+});

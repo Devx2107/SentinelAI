@@ -1,12 +1,12 @@
 """Follow-up tasks for incident cases."""
-from services.common import ServiceError, integer, iso
+from services.common import ServiceError, integer, iso, parse_time
 
 
 def task_queue(providers, args):
     status = args.get('status', 'open')
     case_state = args.get('case_state', '')
     search = args.get('q', '').strip()
-    if status not in ('open', 'completed', 'all') or case_state not in ('', 'open', 'closed') or len(search) > 120:
+    if status not in ('open', 'completed', 'all', 'overdue') or case_state not in ('', 'open', 'closed') or len(search) > 120:
         raise ServiceError('invalid_parameter', 'Provide valid task and case states and search text of at most 120 characters.')
     limit = integer(args.get('limit', 20), 'limit', maximum=100)
     cursor = args.get('cursor')
@@ -24,15 +24,19 @@ def task_queue(providers, args):
         counts = dict(conn.execute('''SELECT COALESCE(SUM(t.completed=0),0) AS open,
             COALESCE(SUM(t.completed=1),0) AS completed FROM incident_tasks t
             JOIN incidents i ON i.id=t.incident_id''' + where, params).fetchone())
-        if status != 'all':
+        if status == 'overdue':
+            filters.append('t.completed = 0 AND julianday(s.due_at) < julianday(?)')
+            params.append(iso(providers.clock()))
+        elif status != 'all':
             filters.append('t.completed = ?')
             params.append(0 if status == 'open' else 1)
         if cursor is not None:
             filters.append('t.id < ?')
             params.append(cursor)
         page_where = ' WHERE ' + ' AND '.join(filters) if filters else ''
-        rows = conn.execute('''SELECT t.*,i.title AS incident_title,i.state AS incident_state
-            FROM incident_tasks t JOIN incidents i ON i.id=t.incident_id''' + page_where +
+        rows = conn.execute('''SELECT t.*,s.due_at,i.title AS incident_title,i.state AS incident_state
+            FROM incident_tasks t JOIN incidents i ON i.id=t.incident_id
+            LEFT JOIN incident_task_schedule s ON s.task_id=t.id''' + page_where +
             ' ORDER BY t.id DESC LIMIT ?', [*params, limit + 1]).fetchall()
     items = [dict(row) for row in rows[:limit]]
     return {'items': items, 'counts': counts,
@@ -43,7 +47,9 @@ def list_tasks(providers, incident_id):
     with providers.store.connection() as conn:
         if conn.execute('SELECT 1 FROM incidents WHERE id=?', (incident_id,)).fetchone() is None:
             raise ServiceError('not_found', 'Incident not found.', 404)
-        rows = conn.execute('SELECT * FROM incident_tasks WHERE incident_id=? ORDER BY id', (incident_id,)).fetchall()
+        rows = conn.execute('''SELECT t.*,s.due_at FROM incident_tasks t
+            LEFT JOIN incident_task_schedule s ON s.task_id=t.id
+            WHERE t.incident_id=? ORDER BY t.id''', (incident_id,)).fetchall()
     return {'tasks': [dict(row) for row in rows]}
 
 
@@ -66,10 +72,13 @@ def create_task(providers, incident_id, data):
 
 
 def update_task(providers, incident_id, task_id, data):
-    if (not isinstance(data, dict) or set(data) != {'completed', 'revision'}
-            or type(data.get('completed')) is not bool
+    if (not isinstance(data, dict) or set(data) not in ({'completed', 'revision'}, {'due_at', 'revision'})
+            or ('completed' in data and type(data['completed']) is not bool)
             or type(data.get('revision')) is not int or not 1 <= data['revision'] < 9223372036854775807):
-        raise ServiceError('invalid_body', 'Provide a completion state and current revision.')
+        raise ServiceError('invalid_body', 'Provide a completion state or due date and current revision.')
+    due_at = data.get('due_at')
+    if 'due_at' in data and due_at is not None:
+        due_at = iso(parse_time(due_at, 'due_at'))
     with providers.store.connection(write=True) as conn:
         task = conn.execute('SELECT * FROM incident_tasks WHERE id=? AND incident_id=?',
                             (task_id, incident_id)).fetchone()
@@ -77,7 +86,17 @@ def update_task(providers, incident_id, task_id, data):
             raise ServiceError('not_found', 'Task not found.', 404)
         if task['revision'] != data['revision']:
             raise ServiceError('task_conflict', 'This task changed elsewhere. Refresh before updating.', 409)
-        conn.execute('UPDATE incident_tasks SET completed=?,revision=revision+1,updated_at=? WHERE id=?',
-                     (int(data['completed']), iso(providers.clock()), task_id))
-        task = conn.execute('SELECT * FROM incident_tasks WHERE id=?', (task_id,)).fetchone()
+        if 'completed' in data:
+            conn.execute('UPDATE incident_tasks SET completed=?,revision=revision+1,updated_at=? WHERE id=?',
+                         (int(data['completed']), iso(providers.clock()), task_id))
+        else:
+            if due_at is None:
+                conn.execute('DELETE FROM incident_task_schedule WHERE task_id=?', (task_id,))
+            else:
+                conn.execute('''INSERT INTO incident_task_schedule (task_id,due_at) VALUES (?,?)
+                    ON CONFLICT(task_id) DO UPDATE SET due_at=excluded.due_at''', (task_id, due_at))
+            conn.execute('UPDATE incident_tasks SET revision=revision+1,updated_at=? WHERE id=?',
+                         (iso(providers.clock()), task_id))
+        task = conn.execute('''SELECT t.*,s.due_at FROM incident_tasks t
+            LEFT JOIN incident_task_schedule s ON s.task_id=t.id WHERE t.id=?''', (task_id,)).fetchone()
     return dict(task)
