@@ -2,11 +2,12 @@
 from datetime import datetime, timedelta, timezone
 
 from database.models.event import Event
-from modules.telegram_alerts.policy import AlertPolicy, VALID_SEVERITIES
 from services.common import ServiceError, integer, iso
 
 
 def notification_preview(providers, args):
+    from modules.telegram_alerts.policy import AlertPolicy, VALID_SEVERITIES
+
     severity = args.get('severity', 'warning')
     if severity not in VALID_SEVERITIES:
         raise ServiceError('invalid_parameter', 'severity must be info, warning or critical.')
