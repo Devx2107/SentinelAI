@@ -6,9 +6,10 @@ import type { EventRecord, EventsPage } from "./api/types";
 import { Panel, Pill, State } from "./components";
 import { useQuery } from "./hooks";
 import { IncidentTasks } from "./incidentTasks";
+import { IncidentTriage } from "./incidentTriage";
 import "./incidents.css";
 
-type Incident = { id: number; title: string; state: "open" | "closed"; note: string; revision: number; updated_at: string; events: EventRecord[] };
+type Incident = { id: number; title: string; state: "open" | "closed"; note: string; revision: number; updated_at: string; events: EventRecord[]; priority?: string; category?: string };
 
 function EventDetails({ event }: { event: EventRecord }) {
   return <div className="case-event-text">
@@ -188,6 +189,7 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
           previous.length >= 100 || previous.some(item => item.id === event.id) ? previous : [...previous, event])} />}</>}
       </Panel>
     </fieldset>
+    {incident && <IncidentTriage incidentId={incident.id} />}
     {incident && <IncidentTasks incidentId={incident.id} />}
     {incident && <><button disabled={exporting} onClick={exportReport}>{exporting ? "Preparing report…" : "Download saved case report"}</button>
     {dirty && <p className="muted">The report contains the saved case. Save your changes to include them.</p>}
@@ -210,6 +212,8 @@ export function IncidentsPage() {
   const [editor, setEditor] = useState<Incident | null | undefined>(undefined);
   const [needle, setNeedle] = useState("");
   const [status, setStatus] = useState("");
+  const [priority, setPriority] = useState("");
+  const [category, setCategory] = useState("");
   const [filters, setFilters] = useState("");
   const [cursors, setCursors] = useState<number[]>([]);
   const cursor = cursors.at(-1);
@@ -238,16 +242,20 @@ export function IncidentsPage() {
       <form className="case-filters" onSubmit={event => {
         event.preventDefault();
         setCursors([]);
-        setFilters(new URLSearchParams({ q: needle.trim(), state: status }).toString());
+        setFilters(new URLSearchParams({ q: needle.trim(), state: status, priority, category: category.trim() }).toString());
       }}><label>Search case titles<input maxLength={120} value={needle} onChange={e => setNeedle(e.target.value)} /></label>
         <label>Case status<select value={status} onChange={e => setStatus(e.target.value)}><option value="">All cases</option><option value="open">Open</option><option value="closed">Closed</option></select></label>
+        <label>Priority filter<select value={priority} onChange={e => setPriority(e.target.value)}>
+          <option value="">All priorities</option><option value="unassigned">Unassigned</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option>
+        </select></label>
+        <label>Category filter<input maxLength={64} value={category} onChange={e => setCategory(e.target.value)} /></label>
         <button>Search cases</button>
       </form>
       <State loading={query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
         {query.data && <p>{query.data.total_matching} matching cases</p>}
         {query.data && !cases.length && <p>No matching cases.</p>}
         {cases.map(item => <button key={item.id} className="case-row" onClick={() => setEditor(item)}>
-          <strong>{item.title}</strong><span>{readable(item.state)} · {item.events.length} events</span><small>Updated {absolute(item.updated_at)}</small>
+          <strong>{item.title}</strong><span>{readable(item.state)} · {readable(item.priority || "unassigned")} · {item.events.length} events{item.category ? ` · ${item.category}` : ""}</span><small>Updated {absolute(item.updated_at)}</small>
         </button>)}
         <div className="review-pagination">
           <button disabled={!cursor || query.loading} onClick={() => setCursors(previous => previous.slice(0, -1))}>Previous cases</button>
