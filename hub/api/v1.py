@@ -20,6 +20,7 @@ from services.notification_preview import notification_preview
 from services.search import global_search
 from services.incident_tasks import create_task, list_tasks, task_queue, update_task
 from services.operations_digest import operations_digest
+from services.incident_triage import get_triage, save_triage
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -160,6 +161,16 @@ def create_incident():
 @api_v1.get('/incidents/<int:incident_id>/history')
 def get_incident_history(incident_id):
     return jsonify(incident_history(providers(), incident_id, request.args))
+
+
+@api_v1.get('/incidents/<int:incident_id>/triage')
+def incident_triage(incident_id):
+    return jsonify(get_triage(providers(), incident_id))
+
+
+@api_v1.patch('/incidents/<int:incident_id>/triage')
+def update_incident_triage(incident_id):
+    return jsonify(save_triage(providers(), incident_id, body()))
 
 
 @api_v1.get('/incidents/<int:incident_id>/related-events')
