@@ -26,6 +26,7 @@ import { IncidentsPage } from "./incidents";
 import { ActivityPage } from "./activity";
 import { NotificationsPage } from "./notifications";
 import { SearchPage } from "./search";
+import { TasksPage } from "./tasks";
 import "./styles.css";
 import "./features.css";
 import { dashboardVersion } from "./version";
@@ -37,6 +38,7 @@ const nav = [
   ["/notifications", "events", "Notifications"],
   ["/reviews", "shield", "Review"],
   ["/incidents", "shield", "Incidents"],
+  ["/tasks", "events", "Follow-ups"],
   ["/devices", "devices", "Devices"],
   ["/access", "access", "Access"],
   ["/entry-monitor", "entry", "Entry monitor"],
@@ -250,6 +252,7 @@ function App() {
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/reviews" element={<ReviewsPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
+            <Route path="/tasks" element={<TasksPage />} />
             <Route path="/devices" element={<DevicesPage {...stream} />} />
             <Route path="/devices/:id" element={<DeviceDetail {...stream} />} />
             <Route path="/access" element={<AccessPage {...stream} />} />
