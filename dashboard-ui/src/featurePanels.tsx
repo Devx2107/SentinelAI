@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { authHeaders } from "./api/client";
+import { api, authHeaders } from "./api/client";
 import {
   addView,
   cleanQuery,
@@ -17,10 +17,33 @@ type RetentionPreview = {
   before: string; events: number; reviews: number; incident_links: number; incidents: number;
   severity: { info: number; warning: number; critical: number };
   invalid_timestamps: number; oldest: string | null; newest: string | null;
+  fingerprint: string;
 };
 
 function RetentionResult({ cutoff }: { cutoff: string }) {
   const q = useQuery<RetentionPreview>("/retention/preview?before=" + encodeURIComponent(cutoff));
+  const [confirming, setConfirming] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState("");
+  async function remove(event: FormEvent) {
+    event.preventDefault();
+    if (!q.data) return;
+    setBusy(true); setError(""); setResult("");
+    try {
+      const response = await api<{ deleted_events: number }>("/retention/purge", {
+        method: "POST", body: JSON.stringify({ before: q.data.before, fingerprint: q.data.fingerprint, confirmation }),
+      });
+      setResult(`Deleted ${response.deleted_events} events.`);
+      setConfirming(false); setConfirmation("");
+      q.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return <State loading={!q.data && q.loading} error={q.error} hasData={!!q.data} retry={q.reload}>
     {q.data && <div className="backup-message">
       <p><strong>{q.data.events}</strong> events before {absolute(q.data.before)}</p>
@@ -28,6 +51,19 @@ function RetentionResult({ cutoff }: { cutoff: string }) {
       <p>{q.data.reviews} review records · {q.data.incident_links} event links in {q.data.incidents} incidents</p>
       {q.data.oldest && q.data.newest && <p>Range {absolute(q.data.oldest)} to {absolute(q.data.newest)}</p>}
       {q.data.invalid_timestamps > 0 && <p>{q.data.invalid_timestamps} events have unreadable timestamps and are excluded.</p>}
+      {result && <p role="status">{result}</p>}
+      {!confirming && <button type="button" disabled={!q.data.events || q.loading || busy} onClick={() => setConfirming(true)}>Prepare deletion</button>}
+      {confirming && <form onSubmit={remove}>
+        <p>This permanently deletes {q.data.events} events, {q.data.reviews} review records and {q.data.incident_links} links to incidents. Case history can still reference removed event IDs.</p>
+        <p>Download a database backup before deleting if you need a recovery copy.</p>
+        <label>Type DELETE to confirm<input value={confirmation} onChange={event => setConfirmation(event.target.value)} disabled={busy} /></label>
+        <div className="review-actions">
+          <button type="submit" disabled={confirmation !== "DELETE" || busy || q.loading}>Delete records</button>
+          <button type="button" disabled={busy} onClick={() => { setConfirming(false); setConfirmation(""); setError(""); }}>Cancel</button>
+          <button type="button" disabled={busy || q.loading} onClick={() => { setConfirming(false); setConfirmation(""); setError(""); q.reload(); }}>Refresh preview</button>
+        </div>
+      </form>}
+      {error && <p className="inline-error" role="alert">{error}</p>}
     </div>}
   </State>;
 }
