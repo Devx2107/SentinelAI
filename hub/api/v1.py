@@ -23,6 +23,7 @@ from services.operations_digest import operations_digest
 from services.incident_triage import get_triage, save_triage
 from services.incident_activity import list_activity
 from services.fleet_health import fleet_health
+from services.watchlists import list_watchlists, save_watchlist
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -51,7 +52,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents')):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -133,6 +134,21 @@ def preview_notifications():
 @api_v1.get('/search')
 def search():
     return jsonify(global_search(providers(), request.args))
+
+
+@api_v1.get('/watchlists')
+def watchlists():
+    return jsonify(list_watchlists(providers()))
+
+
+@api_v1.post('/watchlists')
+def create_watchlist():
+    return jsonify(save_watchlist(providers(), body())), 201
+
+
+@api_v1.patch('/watchlists/<int:watchlist_id>')
+def update_watchlist(watchlist_id):
+    return jsonify(save_watchlist(providers(), body(), watchlist_id))
 
 
 @api_v1.get('/operations-digest')
