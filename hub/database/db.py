@@ -67,6 +67,10 @@ CREATE TABLE IF NOT EXISTS incident_tasks (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_incident_tasks_incident ON incident_tasks (incident_id, id);
+CREATE TABLE IF NOT EXISTS incident_task_schedule (
+    task_id INTEGER PRIMARY KEY REFERENCES incident_tasks(id) ON DELETE CASCADE,
+    due_at TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS devices (
     node_id TEXT PRIMARY KEY,
