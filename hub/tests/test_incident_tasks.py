@@ -46,3 +46,21 @@ def test_queue_filters_counts_and_keyset_pagination(app):
     assert filtered['counts'] == {'open': 1, 'completed': 0}
     assert filtered['items'][0]['incident_id'] == case_ids[1]
     assert client.get('/api/v1/tasks?status=invalid', headers=AUTH).status_code == 400
+
+
+def test_due_dates_conflicts_overdue_and_report(app):
+    client = app.test_client()
+    incident_id = client.post('/api/v1/incidents', headers=AUTH,
+        json={'title': 'Case', 'state': 'open', 'note': '', 'event_ids': []}).json['id']
+    endpoint = f'/api/v1/incidents/{incident_id}/tasks'
+    task = client.post(endpoint, headers=AUTH, json={'description': 'Check lock'}).json
+    url = f"{endpoint}/{task['id']}"
+    assert client.patch(url, headers=AUTH, json={'due_at': '2026-11-30T12:00:00Z', 'revision': 1}).status_code == 200
+    assert client.patch(url, headers=AUTH, json={'completed': True, 'revision': 1}).status_code == 409
+    overdue = client.get('/api/v1/tasks?status=overdue', headers=AUTH).json
+    assert [item['id'] for item in overdue['items']] == [task['id']]
+    assert client.get(f'/api/v1/incidents/{incident_id}/report', headers=AUTH).json['tasks'][0]['due_at'] == '2026-11-30T12:00:00Z'
+    assert client.patch(url, headers=AUTH, json={'due_at': 'invalid', 'revision': 2}).status_code == 400
+    assert client.patch(url, headers=AUTH, json={'completed': True, 'revision': 2}).status_code == 200
+    assert client.get('/api/v1/tasks?status=overdue', headers=AUTH).json['items'] == []
+    assert client.patch(url, headers=AUTH, json={'due_at': None, 'revision': 3}).json['due_at'] is None
