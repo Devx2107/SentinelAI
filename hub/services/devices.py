@@ -1,5 +1,5 @@
 import json
-from services.common import ServiceError, parse_time
+from services.common import ServiceError, integer, parse_time
 
 
 def shape_device(row, now, stale_after):
@@ -33,3 +33,17 @@ def get_device(providers, node_id):
     result = shape_device(rows[0], providers.clock(), providers.stale_after_seconds)
     result['recent_events'] = providers.store.rows('SELECT * FROM events WHERE node_id = ? ORDER BY id DESC LIMIT 20', (node_id,))
     return result
+
+
+def device_status_history(providers, node_id, args):
+    cursor = args.get('cursor')
+    cursor = integer(cursor, 'cursor', maximum=9223372036854775807) if cursor is not None else None
+    with providers.store.connection() as conn:
+        conn.execute('BEGIN')
+        if conn.execute('SELECT 1 FROM devices WHERE node_id=?', (node_id,)).fetchone() is None:
+            raise ServiceError('not_found', 'Device not found.', 404)
+        rows = conn.execute('''SELECT id,previous_status,status,recorded_at FROM device_status_history
+            WHERE node_id=? AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT 21''',
+            (node_id, cursor, cursor)).fetchall()
+    items = [dict(row) for row in rows[:20]]
+    return {'items': items, 'next_cursor': items[-1]['id'] if len(rows) > 20 else None}
