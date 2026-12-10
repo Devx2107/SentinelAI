@@ -14,7 +14,7 @@ it("opens an incident found by its note directly from search", async () => {
     const data = url.includes("/search?") ? {
       query: "porch", events: [], devices: [], incidents: [incident],
       events_more: false, devices_more: false, incidents_more: false,
-    } : url.endsWith("/incidents/42") ? incident : { incidents: [], total_matching: 0, next_cursor: null };
+    } : url.endsWith("/incidents/42") ? incident : url.endsWith("/tasks") ? { tasks: [] } : { incidents: [], total_matching: 0, next_cursor: null };
     return { ok: true, status: 200, json: async () => data };
   }));
   render(<MemoryRouter initialEntries={["/search?q=porch"]}><Routes>
