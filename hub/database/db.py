@@ -94,6 +94,14 @@ CREATE TABLE IF NOT EXISTS devices (
     last_seen TEXT,
     capabilities TEXT
 );
+CREATE TABLE IF NOT EXISTS device_status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    node_id TEXT NOT NULL REFERENCES devices(node_id) ON DELETE CASCADE,
+    previous_status TEXT,
+    status TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_device_status_history_node ON device_status_history (node_id, id);
 
 CREATE TABLE IF NOT EXISTS known_cards (
     card_uid TEXT PRIMARY KEY,
