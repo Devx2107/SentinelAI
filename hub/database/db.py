@@ -77,6 +77,23 @@ CREATE TABLE IF NOT EXISTS incident_tasks (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_incident_tasks_incident ON incident_tasks (incident_id, id);
+CREATE TABLE IF NOT EXISTS incident_playbooks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    steps TEXT NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS playbook_applications (
+    request_id TEXT PRIMARY KEY,
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    playbook_id INTEGER NOT NULL REFERENCES incident_playbooks(id),
+    playbook_revision INTEGER NOT NULL,
+    task_ids TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS incident_task_schedule (
     task_id INTEGER PRIMARY KEY REFERENCES incident_tasks(id) ON DELETE CASCADE,
     due_at TEXT NOT NULL
