@@ -25,6 +25,7 @@ from services.incident_activity import list_activity
 from services.fleet_health import fleet_health
 from services.watchlists import list_watchlists, save_watchlist
 from services.device_profiles import get_profile, save_profile
+from services.device_groups import list_groups, save_group
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -53,7 +54,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/') or request.path.startswith('/api/v1/devices/')):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/') or request.path.startswith('/api/v1/devices/') or request.path.startswith('/api/v1/device-groups')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -252,6 +253,21 @@ def devices():
 @api_v1.get('/fleet-health')
 def get_fleet_health():
     return jsonify(fleet_health(providers()))
+
+
+@api_v1.get('/device-groups')
+def device_groups():
+    return jsonify(list_groups(providers()))
+
+
+@api_v1.post('/device-groups')
+def create_device_group():
+    return jsonify(save_group(providers(), body())), 201
+
+
+@api_v1.patch('/device-groups/<int:group_id>')
+def update_device_group(group_id):
+    return jsonify(save_group(providers(), body(), group_id))
 
 
 @api_v1.get('/devices/<node_id>')

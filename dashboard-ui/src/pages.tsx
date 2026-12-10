@@ -484,6 +484,7 @@ export function DevicesPage({ revision }: Live) {
         title="Your devices"
         description="Current device status and recent fleet activity."
       />
+      <p><Link to="/device-groups">Manage device groups</Link></p>
       <State
         loading={!q.data && q.loading}
         error={q.error}

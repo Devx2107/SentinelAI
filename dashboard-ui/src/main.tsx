@@ -29,6 +29,7 @@ import { SearchPage } from "./search";
 import { TasksPage } from "./tasks";
 import { DigestPage } from "./digest";
 import { WatchlistsPage } from "./watchlists";
+import { DeviceGroupsPage } from "./deviceGroups";
 import "./styles.css";
 import "./features.css";
 import { dashboardVersion } from "./version";
@@ -260,6 +261,7 @@ function App() {
             <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/tasks" element={<TasksPage />} />
             <Route path="/devices" element={<DevicesPage {...stream} />} />
+            <Route path="/device-groups" element={<DeviceGroupsPage />} />
             <Route path="/devices/:id" element={<DeviceDetail {...stream} />} />
             <Route path="/access" element={<AccessPage {...stream} />} />
             <Route path="/entry-monitor" element={<EntryPage {...stream} />} />
