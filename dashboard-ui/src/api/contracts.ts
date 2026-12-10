@@ -60,6 +60,7 @@ export function responseContract(path: string, method = "GET") {
     {
       "/overview": "overview",
       "/devices": "devices",
+      "/fleet-health": "fleetHealth",
       "/events": "events",
       "/events/summary": "summary",
       "/rfid/cards": "cards",
