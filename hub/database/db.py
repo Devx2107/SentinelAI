@@ -111,6 +111,14 @@ CREATE TABLE IF NOT EXISTS device_status_history (
     recorded_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_device_status_history_node ON device_status_history (node_id, id);
+CREATE TABLE IF NOT EXISTS device_profiles (
+    node_id TEXT PRIMARY KEY REFERENCES devices(node_id) ON DELETE CASCADE,
+    display_name TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS known_cards (
     card_uid TEXT PRIMARY KEY,
