@@ -83,10 +83,12 @@ def incident_report(providers, incident_id):
         history = [dict(entry) for entry in conn.execute(
             '''SELECT revision,title,state,note,event_ids,updated_at FROM incident_history
                WHERE incident_id=? ORDER BY revision DESC''', (incident_id,))]
+        tasks = [dict(task) for task in conn.execute(
+            'SELECT * FROM incident_tasks WHERE incident_id=? ORDER BY id', (incident_id,))]
     for entry in history:
         entry['event_ids'] = json.loads(entry['event_ids'])
     return {'format_version': 1, 'generated_at': iso(providers.clock()),
-            'incident': incident, 'events': events, 'history': history}
+            'incident': incident, 'events': events, 'history': history, 'tasks': tasks}
 
 
 def save_incident(providers, data, incident_id=None):
