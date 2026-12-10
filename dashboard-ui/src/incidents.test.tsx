@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IncidentsPage } from "./incidents";
+import { MemoryRouter } from "react-router-dom";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -14,7 +15,7 @@ it("downloads the saved report while keeping an unsaved draft visible", async ()
   const create = vi.fn(() => "blob:report");
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  render(<IncidentsPage />);
+  render(<MemoryRouter><IncidentsPage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: /Porch/ }));
   fireEvent.change(screen.getByLabelText("Investigation notes"), { target: { value: "Unsaved" } });
   fireEvent.click(screen.getByRole("button", { name: "Download saved case report" }));
@@ -43,7 +44,7 @@ it("keeps linked events across searches and submits the edited case with its rev
     return { ok: true, status: 200, json: async () => data };
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<IncidentsPage />);
+  render(<MemoryRouter><IncidentsPage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: /Door investigation/ }));
   fireEvent.click(screen.getByRole("button", { name: "Find events" }));
   fireEvent.click(await screen.findByRole("button", { name: "Link event 42" }));
