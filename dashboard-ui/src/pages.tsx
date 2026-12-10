@@ -22,6 +22,8 @@ import { useQuery } from "./hooks";
 import { InsightsPanel, EventViews, BackupPanel, RetentionPanel } from "./featurePanels";
 import { dashboardVersion } from "./version";
 import { DeviceHistory } from "./deviceHistory";
+import "./activity.css";
+import "./incidents.css";
 import {
   AuthBanner,
   Chart,
@@ -465,24 +467,48 @@ function Heading({
 }
 
 export function DevicesPage({ revision }: Live) {
-  const q = useQuery<{ devices: Device[] }>("/devices", revision);
+  const q = useQuery<{ generated_at: string; counts: { online: number; stale: number; offline: number };
+    devices: (Device & { events_24h: number; attention_24h: number })[];
+    transitions: { id: number; node_id: string; previous_status: string | null; status: string; recorded_at: string }[];
+  }>("/fleet-health", revision);
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const devices = (q.data?.devices ?? []).filter(device =>
+    (!status || device.effective_status === status) && device.node_id.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <>
       <Heading
         eyebrow="ONE CONNECTED NETWORK"
         title="Your devices"
-        description="A home-wide view of every hub and edge node."
+        description="Current device status and recent fleet activity."
       />
       <State
         loading={!q.data && q.loading}
         error={q.error}
         hasData={!!q.data}
         retry={q.reload}
-        empty={!q.data?.devices.length}
       >
+        {q.data && <>
+          <p className="muted">Snapshot {absolute(q.data.generated_at)} · Activity covers the last 24 hours</p>
+          <div className="activity-grid">
+            <Panel title="Online"><strong>{q.data.counts.online}</strong></Panel>
+            <Panel title="Stale"><strong>{q.data.counts.stale}</strong></Panel>
+            <Panel title="Offline"><strong>{q.data.counts.offline}</strong></Panel>
+          </div>
+        </>}
+        <div className="case-filters">
+          <label>Find device<input value={search} onChange={event => setSearch(event.target.value)} /></label>
+          <label>Device status<select value={status} onChange={event => setStatus(event.target.value)}>
+            <option value="">All statuses</option><option value="online">Online</option><option value="stale">Stale</option><option value="offline">Offline</option>
+          </select></label>
+        </div>
+        {!devices.length && <p className="state">No matching devices.</p>}
         <div className="devices-grid">
-          {q.data?.devices.map((d) => (
-            <DeviceCard device={d} key={d.node_id} />
+          {devices.map((d) => (
+            <div key={d.node_id}>
+              <DeviceCard device={d} />
+              <p className="muted">{d.events_24h} events · {d.attention_24h} warning or critical in 24 hours</p>
+            </div>
           ))}
         </div>
         <div className="info-note">
@@ -492,6 +518,15 @@ export function DevicesPage({ revision }: Live) {
             Offline status is reported by the node or broker.
           </p>
         </div>
+        <Panel title="Recent reported status changes">
+          {!q.data?.transitions.length && <p>No reported changes recorded in the last 24 hours.</p>}
+          {q.data?.transitions.map(change => <div className="case-event" key={change.id}>
+            <Link to={"/devices/" + encodeURIComponent(change.node_id)}>{change.node_id}</Link>
+            <span>{change.previous_status ? `${title(change.previous_status)} → ${title(change.status)}` : `First recorded: ${title(change.status)}`}</span>
+            <small>{absolute(change.recorded_at)}</small>
+          </div>)}
+          {q.data?.transitions.length === 30 && <p className="muted">Showing up to 30 recent changes.</p>}
+        </Panel>
       </State>
     </>
   );

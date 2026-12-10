@@ -22,6 +22,7 @@ from services.incident_tasks import create_task, list_tasks, task_queue, update_
 from services.operations_digest import operations_digest
 from services.incident_triage import get_triage, save_triage
 from services.incident_activity import list_activity
+from services.fleet_health import fleet_health
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -224,6 +225,11 @@ def update_review(event_id):
 @api_v1.get('/devices')
 def devices():
     return jsonify(devices=list_devices(providers()))
+
+
+@api_v1.get('/fleet-health')
+def get_fleet_health():
+    return jsonify(fleet_health(providers()))
 
 
 @api_v1.get('/devices/<node_id>')
