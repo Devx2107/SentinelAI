@@ -57,6 +57,25 @@ def incident_history(providers, incident_id, args):
     return {'items': items, 'next_cursor': items[-1]['revision'] if len(rows) > 50 else None}
 
 
+def incident_report(providers, incident_id):
+    with providers.store.connection() as conn:
+        conn.execute('BEGIN')
+        row = conn.execute('SELECT * FROM incidents WHERE id=?', (incident_id,)).fetchone()
+        if row is None:
+            raise ServiceError('not_found', 'Incident not found.', 404)
+        incident = dict(row)
+        events = [dict(event) for event in conn.execute(
+            '''SELECT e.* FROM events e JOIN incident_events i ON i.event_id=e.id
+               WHERE i.incident_id=? ORDER BY e.id DESC''', (incident_id,))]
+        history = [dict(entry) for entry in conn.execute(
+            '''SELECT revision,title,state,note,event_ids,updated_at FROM incident_history
+               WHERE incident_id=? ORDER BY revision DESC''', (incident_id,))]
+    for entry in history:
+        entry['event_ids'] = json.loads(entry['event_ids'])
+    return {'format_version': 1, 'generated_at': iso(providers.clock()),
+            'incident': incident, 'events': events, 'history': history}
+
+
 def save_incident(providers, data, incident_id=None):
     keys = {'title', 'state', 'note', 'event_ids'}
     if incident_id is not None:

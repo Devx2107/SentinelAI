@@ -24,6 +24,17 @@ def test_incident_lifecycle_and_conflicts(app):
     assert history['items'][0]['state'] == 'closed'
     assert set(history['items'][1]['event_ids']) == set(ids)
     assert client.get('/api/v1/incidents/999999/history', headers=AUTH).status_code == 404
+    assert client.get(f'/api/v1/incidents/{incident_id}/report').status_code == 401
+    report_response = client.get(f'/api/v1/incidents/{incident_id}/report', headers=AUTH)
+    assert report_response.status_code == 200
+    assert 'attachment' in report_response.headers['Content-Disposition']
+    report = report_response.json
+    assert report['format_version'] == 1
+    assert report['incident']['state'] == 'closed'
+    assert [event['id'] for event in report['events']] == ids[:1]
+    assert [entry['revision'] for entry in report['history']] == [2, 1]
+    assert set(report['history'][1]['event_ids']) == set(ids)
+    assert client.get('/api/v1/incidents/999999/report', headers=AUTH).status_code == 404
 
 
 def test_existing_incident_history_starts_with_state_before_first_edit(app):

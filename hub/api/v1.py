@@ -13,7 +13,7 @@ from services.stats import entry_stats, event_summary
 from services.system import system_status
 from services.insights import security_insights
 from services.reviews import list_reviews, save_review
-from services.incidents import incident_history, list_incidents, save_incident
+from services.incidents import incident_history, incident_report, list_incidents, save_incident
 from services.retention import retention_preview
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
@@ -130,6 +130,13 @@ def create_incident():
 @api_v1.get('/incidents/<int:incident_id>/history')
 def get_incident_history(incident_id):
     return jsonify(incident_history(providers(), incident_id, request.args))
+
+
+@api_v1.get('/incidents/<int:incident_id>/report')
+def get_incident_report(incident_id):
+    response = jsonify(incident_report(providers(), incident_id))
+    response.headers['Content-Disposition'] = f'attachment; filename="sentinel-incident-{incident_id}.json"'
+    return response
 
 
 @api_v1.patch('/incidents/<int:incident_id>')
