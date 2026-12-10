@@ -1,6 +1,7 @@
 """Operator-managed incident cases and their recorded events."""
 import json
 from services.common import ServiceError, integer, iso
+from services.incident_triage import PRIORITIES
 
 
 def list_incidents(providers, args=None):
@@ -10,8 +11,10 @@ def list_incidents(providers, args=None):
     cursor = integer(cursor, 'cursor', maximum=9223372036854775807) if cursor is not None else None
     state = args.get('state', '')
     search = args.get('q', '').strip()
-    if state not in ('', 'open', 'closed') or len(search) > 120:
-        raise ServiceError('invalid_parameter', 'Provide a valid state and search text of at most 120 characters.')
+    priority = args.get('priority', '')
+    category = args.get('category', '').strip()
+    if state not in ('', 'open', 'closed') or len(search) > 120 or priority not in ('', *PRIORITIES) or len(category) > 64:
+        raise ServiceError('invalid_parameter', 'Provide valid state, priority, title and category filters.')
     clauses, params = [], []
     if state:
         clauses.append('state = ?')
@@ -19,6 +22,12 @@ def list_incidents(providers, args=None):
     if search:
         clauses.append('instr(lower(title), lower(?)) > 0')
         params.append(search)
+    if priority:
+        clauses.append("COALESCE((SELECT priority FROM incident_triage WHERE incident_id=incidents.id),'unassigned') = ?")
+        params.append(priority)
+    if category:
+        clauses.append("instr(lower(COALESCE((SELECT category FROM incident_triage WHERE incident_id=incidents.id),'')),lower(?)) > 0")
+        params.append(category)
     where = ' WHERE ' + ' AND '.join(clauses) if clauses else ''
     with providers.store.connection() as conn:
         conn.execute('BEGIN')
@@ -33,6 +42,9 @@ def list_incidents(providers, args=None):
         result = []
         for row in rows:
             case = dict(row)
+            triage = conn.execute('SELECT priority,category FROM incident_triage WHERE incident_id=?', (row['id'],)).fetchone()
+            case['priority'] = triage['priority'] if triage else 'unassigned'
+            case['category'] = triage['category'] if triage else ''
             case['events'] = [dict(event) for event in conn.execute(
                 """SELECT e.* FROM events e JOIN incident_events i ON i.event_id=e.id
                    WHERE i.incident_id=? ORDER BY e.id DESC""", (row['id'],))]
@@ -103,6 +115,8 @@ def incident_report(providers, incident_id):
         if row is None:
             raise ServiceError('not_found', 'Incident not found.', 404)
         incident = dict(row)
+        triage = conn.execute('SELECT priority,category,revision,updated_at FROM incident_triage WHERE incident_id=?',
+                              (incident_id,)).fetchone()
         events = [dict(event) for event in conn.execute(
             '''SELECT e.* FROM events e JOIN incident_events i ON i.event_id=e.id
                WHERE i.incident_id=? ORDER BY e.id DESC''', (incident_id,))]
@@ -115,7 +129,8 @@ def incident_report(providers, incident_id):
     for entry in history:
         entry['event_ids'] = json.loads(entry['event_ids'])
     return {'format_version': 1, 'generated_at': iso(providers.clock()),
-            'incident': incident, 'events': events, 'history': history, 'tasks': tasks}
+            'incident': incident, 'events': events, 'history': history, 'tasks': tasks,
+            'triage': dict(triage) if triage else {'priority': 'unassigned', 'category': '', 'revision': 0, 'updated_at': None}}
 
 
 def save_incident(providers, data, incident_id=None):

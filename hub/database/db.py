@@ -72,6 +72,13 @@ CREATE TABLE IF NOT EXISTS incident_task_schedule (
     task_id INTEGER PRIMARY KEY REFERENCES incident_tasks(id) ON DELETE CASCADE,
     due_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS incident_triage (
+    incident_id INTEGER PRIMARY KEY REFERENCES incidents(id) ON DELETE CASCADE,
+    priority TEXT NOT NULL CHECK (priority IN ('unassigned', 'low', 'medium', 'high', 'critical')),
+    category TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS devices (
     node_id TEXT PRIMARY KEY,
