@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "./api/client";
 import { absolute, title as readable } from "./api/helpers";
 import type { EventRecord, EventsPage } from "./api/types";
@@ -157,7 +158,15 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
   </>;
 }
 
+function LinkedCase({ id, close }: { id: string; close: (saved: boolean) => void }) {
+  const query = useQuery<Incident>(`/incidents/${id}`);
+  return <>{!query.data && <Link to="/incidents">Back to cases</Link>}<State loading={!query.data && query.loading} error={query.error} hasData={!!query.data} retry={query.reload}>
+    {query.data && <CaseEditor incident={query.data} close={close} />}
+  </State></>;
+}
+
 export function IncidentsPage() {
+  const [urlParams, setUrlParams] = useSearchParams();
   const [editor, setEditor] = useState<Incident | null | undefined>(undefined);
   const [needle, setNeedle] = useState("");
   const [status, setStatus] = useState("");
@@ -168,6 +177,15 @@ export function IncidentsPage() {
     `/incidents?limit=20&${filters}${cursor ? "&cursor=" + cursor : ""}`,
   );
   const [notice, setNotice] = useState("");
+  const linked = urlParams.get("incident");
+  if (linked) {
+    if (!/^[1-9]\d*$/.test(linked) || !Number.isSafeInteger(Number(linked))) {
+      return <><p role="alert">Invalid incident ID.</p><Link to="/incidents">Back to cases</Link></>;
+    }
+    return <LinkedCase id={linked} close={saved => {
+      setUrlParams({}); setNotice(saved ? "Incident saved." : ""); query.reload();
+    }} />;
+  }
   if (editor !== undefined) return <CaseEditor incident={editor} close={saved => {
     setEditor(undefined); setNotice(saved ? "Incident saved." : ""); query.reload();
   }} />;
