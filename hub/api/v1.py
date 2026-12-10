@@ -27,7 +27,7 @@ from services.watchlists import list_watchlists, save_watchlist
 from services.device_profiles import get_profile, save_profile
 from services.device_groups import list_groups, save_group
 from services.playbooks import apply_playbook, list_playbooks, save_playbook
-from services.notification_delivery import list_delivery
+from services.notification_delivery import get_test, list_delivery, recent_tests, request_test
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -43,6 +43,7 @@ def initialize(state):
     state.app.extensions['sentinel_stream_slots'] = StreamSlots()
     from api.rate_limit import WriteLimiter
     state.app.extensions['sentinel_write_limiter'] = WriteLimiter()
+    state.app.extensions['sentinel_notification_test_limiter'] = WriteLimiter(limit=3)
 
 
 def providers():
@@ -143,6 +144,22 @@ def preview_notifications():
 @api_v1.get('/notifications/delivery')
 def notification_delivery():
     return jsonify(list_delivery(providers(), request.args))
+
+
+@api_v1.get('/notifications/tests')
+def notification_tests():
+    return jsonify(recent_tests(providers()))
+
+
+@api_v1.get('/notifications/tests/<test_id>')
+def notification_test(test_id):
+    return jsonify(get_test(providers(), test_id))
+
+
+@api_v1.post('/notifications/tests')
+def create_notification_test():
+    current_app.extensions['sentinel_notification_test_limiter'].check(request.remote_addr or 'unknown')
+    return jsonify(request_test(providers(), body()))
 
 
 @api_v1.get('/search')
