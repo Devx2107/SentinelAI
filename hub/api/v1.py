@@ -19,6 +19,7 @@ from services.activity_analysis import activity_analysis
 from services.notification_preview import notification_preview
 from services.search import global_search
 from services.incident_tasks import create_task, list_tasks, task_queue, update_task
+from services.handoffs import acknowledge_handoff, get_handoff, list_handoffs, publish_handoff
 from services.operations_digest import operations_digest
 from services.incident_triage import get_triage, save_triage
 from services.incident_activity import list_activity
@@ -57,7 +58,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/') or request.path.startswith('/api/v1/devices/') or request.path.startswith('/api/v1/device-groups') or request.path.startswith('/api/v1/playbooks')):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/') or request.path.startswith('/api/v1/devices/') or request.path.startswith('/api/v1/device-groups') or request.path.startswith('/api/v1/playbooks') or request.path.startswith('/api/v1/handoffs')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -200,6 +201,27 @@ def create_watchlist():
 @api_v1.patch('/watchlists/<int:watchlist_id>')
 def update_watchlist(watchlist_id):
     return jsonify(save_watchlist(providers(), body(), watchlist_id))
+
+
+@api_v1.get('/handoffs')
+def handoffs():
+    return jsonify(list_handoffs(providers(), request.args))
+
+
+@api_v1.post('/handoffs')
+def create_handoff():
+    item, status = publish_handoff(providers(), body())
+    return jsonify(item), status
+
+
+@api_v1.get('/handoffs/<int:handoff_id>')
+def read_handoff(handoff_id):
+    return jsonify(get_handoff(providers(), handoff_id))
+
+
+@api_v1.post('/handoffs/<int:handoff_id>/acknowledge')
+def acknowledge_shift(handoff_id):
+    return jsonify(acknowledge_handoff(providers(), handoff_id, body()))
 
 
 @api_v1.get('/operations-digest')

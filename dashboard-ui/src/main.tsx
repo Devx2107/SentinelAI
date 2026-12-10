@@ -27,6 +27,7 @@ import { ActivityPage } from "./activity";
 import { NotificationsPage } from "./notifications";
 import { SearchPage } from "./search";
 import { TasksPage } from "./tasks";
+import { HandoffsPage } from "./handoffs";
 import { DigestPage } from "./digest";
 import { WatchlistsPage } from "./watchlists";
 import { DeviceGroupsPage } from "./deviceGroups";
@@ -257,6 +258,7 @@ function App() {
             <Route path="/events" element={<EventsPageView {...stream} />} />
             <Route path="/watchlists" element={<WatchlistsPage />} />
             <Route path="/activity" element={<ActivityPage />} />
+            <Route path="/digest/handoffs/:id?" element={<HandoffsPage />} />
             <Route path="/digest" element={<DigestPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/reviews" element={<ReviewsPage />} />
