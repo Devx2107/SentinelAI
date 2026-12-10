@@ -1,5 +1,42 @@
 """Follow-up tasks for incident cases."""
-from services.common import ServiceError, iso
+from services.common import ServiceError, integer, iso
+
+
+def task_queue(providers, args):
+    status = args.get('status', 'open')
+    case_state = args.get('case_state', '')
+    search = args.get('q', '').strip()
+    if status not in ('open', 'completed', 'all') or case_state not in ('', 'open', 'closed') or len(search) > 120:
+        raise ServiceError('invalid_parameter', 'Provide valid task and case states and search text of at most 120 characters.')
+    limit = integer(args.get('limit', 20), 'limit', maximum=100)
+    cursor = args.get('cursor')
+    cursor = integer(cursor, 'cursor', maximum=9223372036854775807) if cursor is not None else None
+    filters, params = [], []
+    if case_state:
+        filters.append('i.state = ?')
+        params.append(case_state)
+    if search:
+        filters.append('(instr(lower(t.description), lower(?)) > 0 OR instr(lower(i.title), lower(?)) > 0)')
+        params.extend((search, search))
+    where = ' WHERE ' + ' AND '.join(filters) if filters else ''
+    with providers.store.connection() as conn:
+        conn.execute('BEGIN')
+        counts = dict(conn.execute('''SELECT COALESCE(SUM(t.completed=0),0) AS open,
+            COALESCE(SUM(t.completed=1),0) AS completed FROM incident_tasks t
+            JOIN incidents i ON i.id=t.incident_id''' + where, params).fetchone())
+        if status != 'all':
+            filters.append('t.completed = ?')
+            params.append(0 if status == 'open' else 1)
+        if cursor is not None:
+            filters.append('t.id < ?')
+            params.append(cursor)
+        page_where = ' WHERE ' + ' AND '.join(filters) if filters else ''
+        rows = conn.execute('''SELECT t.*,i.title AS incident_title,i.state AS incident_state
+            FROM incident_tasks t JOIN incidents i ON i.id=t.incident_id''' + page_where +
+            ' ORDER BY t.id DESC LIMIT ?', [*params, limit + 1]).fetchall()
+    items = [dict(row) for row in rows[:limit]]
+    return {'items': items, 'counts': counts,
+            'next_cursor': items[-1]['id'] if len(rows) > limit else None}
 
 
 def list_tasks(providers, incident_id):
