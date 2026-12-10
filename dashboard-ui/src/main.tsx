@@ -23,12 +23,14 @@ import {
 } from "./pages";
 import { ReviewsPage } from "./reviews";
 import { IncidentsPage } from "./incidents";
+import { ActivityPage } from "./activity";
 import "./styles.css";
 import "./features.css";
 import { dashboardVersion } from "./version";
 const nav = [
   ["/", "overview", "Overview"],
   ["/events", "events", "Events"],
+  ["/activity", "overview", "Activity"],
   ["/reviews", "shield", "Review"],
   ["/incidents", "shield", "Incidents"],
   ["/devices", "devices", "Devices"],
@@ -239,6 +241,7 @@ function App() {
           <Routes>
             <Route path="/" element={<OverviewPage {...stream} />} />
             <Route path="/events" element={<EventsPageView {...stream} />} />
+            <Route path="/activity" element={<ActivityPage />} />
             <Route path="/reviews" element={<ReviewsPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/devices" element={<DevicesPage {...stream} />} />
@@ -282,4 +285,3 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </BrowserRouter>,
 );
-
