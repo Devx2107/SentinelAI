@@ -22,6 +22,7 @@ import { useQuery } from "./hooks";
 import { InsightsPanel, EventViews, BackupPanel, RetentionPanel } from "./featurePanels";
 import { dashboardVersion } from "./version";
 import { DeviceHistory } from "./deviceHistory";
+import { DeviceProfile } from "./deviceProfile";
 import "./activity.css";
 import "./incidents.css";
 import {
@@ -468,13 +469,14 @@ function Heading({
 
 export function DevicesPage({ revision }: Live) {
   const q = useQuery<{ generated_at: string; counts: { online: number; stale: number; offline: number };
-    devices: (Device & { events_24h: number; attention_24h: number })[];
+    devices: (Device & { display_name: string; location: string; events_24h: number; attention_24h: number })[];
     transitions: { id: number; node_id: string; previous_status: string | null; status: string; recorded_at: string }[];
   }>("/fleet-health", revision);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const devices = (q.data?.devices ?? []).filter(device =>
-    (!status || device.effective_status === status) && device.node_id.toLowerCase().includes(search.trim().toLowerCase()));
+    (!status || device.effective_status === status) && [device.node_id, device.display_name, device.location]
+      .some(value => value.toLowerCase().includes(search.trim().toLowerCase())));
   return (
     <>
       <Heading
@@ -497,7 +499,7 @@ export function DevicesPage({ revision }: Live) {
           </div>
         </>}
         <div className="case-filters">
-          <label>Find device<input value={search} onChange={event => setSearch(event.target.value)} /></label>
+          <label>Find device, name or location<input value={search} onChange={event => setSearch(event.target.value)} /></label>
           <label>Device status<select value={status} onChange={event => setStatus(event.target.value)}>
             <option value="">All statuses</option><option value="online">Online</option><option value="stale">Stale</option><option value="offline">Offline</option>
           </select></label>
@@ -507,6 +509,7 @@ export function DevicesPage({ revision }: Live) {
           {devices.map((d) => (
             <div key={d.node_id}>
               <DeviceCard device={d} />
+              {(d.display_name || d.location) && <p className="muted">{[d.display_name, d.location].filter(Boolean).join(" · ")}</p>}
               <p className="muted">{d.events_24h} events · {d.attention_24h} warning or critical in 24 hours</p>
             </div>
           ))}
@@ -567,6 +570,7 @@ export function DeviceDetail({ revision }: Live) {
                 ))}
               </div>
             </div>
+            <DeviceProfile key={id} nodeId={id || ""} />
             <Panel title="Recent device activity">
               <State
                 loading={false}

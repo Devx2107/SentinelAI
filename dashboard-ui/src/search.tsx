@@ -8,7 +8,7 @@ type SearchResults = {
   query: string;
   events: { id: number; timestamp: string; node_id: string; sensor: string; severity: string; message: string }[];
   incidents: { id: number; title: string; state: string; updated_at: string }[];
-  devices: { node_id: string; status: string; last_seen: string | null }[];
+  devices: { node_id: string; status: string; last_seen: string | null; display_name: string; location: string }[];
   events_more: boolean; incidents_more: boolean; devices_more: boolean;
 };
 
@@ -33,10 +33,10 @@ function Results({ query }: { query: string }) {
         </Link>)}
         {data.incidents_more && <p className="muted">Showing the newest 20 matches.</p>}
       </Panel>
-      <Panel title="Device IDs">
+      <Panel title="Devices">
         {!data.devices.length && <p>No matching devices.</p>}
         {data.devices.map(item => <Link className="case-row" key={item.node_id} to={"/devices/" + encodeURIComponent(item.node_id)}>
-          <strong>{item.node_id}</strong><span>{title(item.status)}</span>
+          <strong>{item.display_name || item.node_id}</strong><span>{item.location || item.node_id} · {title(item.status)}</span>
         </Link>)}
         {data.devices_more && <p className="muted">Showing the first 20 matches.</p>}
       </Panel>

@@ -9,7 +9,9 @@ def fleet_health(providers):
     start, end = iso(now - timedelta(hours=24)), iso(now)
     with providers.store.connection() as conn:
         conn.execute('BEGIN')
-        rows = conn.execute('SELECT * FROM devices ORDER BY node_id').fetchall()
+        rows = conn.execute('''SELECT d.*,COALESCE(p.display_name,'') AS display_name,
+            COALESCE(p.location,'') AS location FROM devices d
+            LEFT JOIN device_profiles p ON p.node_id=d.node_id ORDER BY d.node_id''').fetchall()
         activity = {row['node_id']: dict(row) for row in conn.execute('''SELECT node_id, COUNT(*) AS events,
             COALESCE(SUM(severity IN ('warning','critical')),0) AS attention
             FROM events WHERE julianday(timestamp)>=julianday(?) AND julianday(timestamp)<julianday(?)

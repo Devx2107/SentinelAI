@@ -24,6 +24,7 @@ from services.incident_triage import get_triage, save_triage
 from services.incident_activity import list_activity
 from services.fleet_health import fleet_health
 from services.watchlists import list_watchlists, save_watchlist
+from services.device_profiles import get_profile, save_profile
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -52,7 +53,7 @@ def providers():
 def authenticate():
     if request.endpoint != 'api_v1.health':
         require_auth()
-    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/')):
+    if request.method in ('POST', 'PATCH') and (request.path.startswith('/api/v1/rfid/') or request.path.startswith('/api/v1/reviews/') or request.path.startswith('/api/v1/incidents') or request.path.startswith('/api/v1/watchlists') or request.path.startswith('/api/v1/retention/') or request.path.startswith('/api/v1/devices/')):
         current_app.extensions['sentinel_write_limiter'].check(request.remote_addr or 'unknown')
 
 
@@ -261,6 +262,16 @@ def device(node_id):
 @api_v1.get('/devices/<node_id>/status-history')
 def device_history(node_id):
     return jsonify(device_status_history(providers(), node_id, request.args))
+
+
+@api_v1.get('/devices/<node_id>/profile')
+def device_profile(node_id):
+    return jsonify(get_profile(providers(), node_id))
+
+
+@api_v1.patch('/devices/<node_id>/profile')
+def update_device_profile(node_id):
+    return jsonify(save_profile(providers(), node_id, body()))
 
 
 @api_v1.get('/events')
