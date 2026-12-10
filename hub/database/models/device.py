@@ -29,6 +29,8 @@ def upsert_device(device: Device) -> None:
     last_seen = device.last_seen or datetime.now(timezone.utc).isoformat()
 
     with db_cursor() as cur:
+        cur.execute("BEGIN IMMEDIATE")
+        previous = cur.execute("SELECT status FROM devices WHERE node_id=?", (device.node_id,)).fetchone()
         cur.execute(
             """
             INSERT INTO devices (node_id, status, last_seen, capabilities)
@@ -40,6 +42,11 @@ def upsert_device(device: Device) -> None:
             """,
             (device.node_id, device.status, last_seen, capabilities_json),
         )
+        if previous is None or previous["status"] != device.status:
+            cur.execute(
+                "INSERT INTO device_status_history (node_id,previous_status,status,recorded_at) VALUES (?,?,?,?)",
+                (device.node_id, previous["status"] if previous else None, device.status, last_seen),
+            )
 
 
 def list_devices() -> list[Device]:
