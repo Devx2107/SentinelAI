@@ -6,7 +6,7 @@ import { Panel, State } from "./components";
 import { useQuery } from "./hooks";
 
 type Task = { id: number; incident_id: number; incident_title: string; incident_state: string;
-  description: string; completed: number; revision: number; created_at: string };
+  description: string; completed: number; revision: number; created_at: string; due_at: string | null };
 type Queue = { items: Task[]; counts: { open: number; completed: number }; next_cursor: number | null };
 
 export function TasksPage() {
@@ -50,9 +50,9 @@ export function TasksPage() {
       <button>Apply filters</button>
     </form>
     <div className="review-tabs" aria-label="Task status">
-      {(["open", "completed", "all"] as const).map(value => <button key={value} aria-pressed={status === value}
+      {(["open", "overdue", "completed", "all"] as const).map(value => <button key={value} aria-pressed={status === value}
         onClick={() => { setStatus(value); setCursors([]); setError(""); }}>
-        {title(value)} {value !== "all" && query.data ? `(${query.data.counts[value]})` : ""}
+        {title(value)} {(value === "open" || value === "completed") && query.data ? `(${query.data.counts[value]})` : ""}
       </button>)}
     </div>
     {error && <p className="inline-error" role="alert">{error}</p>}
@@ -63,7 +63,7 @@ export function TasksPage() {
           <label className="case-event-text">
             <span><input type="checkbox" checked={!!task.completed} disabled={busy !== null || query.loading}
               onChange={() => toggle(task)} /> {task.description}</span>
-            <small>{title(task.incident_state)} case · Created {absolute(task.created_at)}</small>
+            <small>{title(task.incident_state)} case · Created {absolute(task.created_at)}{task.due_at ? ` · Due ${absolute(task.due_at)}` : ""}</small>
           </label>
           <Link to={`/incidents?incident=${task.incident_id}`}>{task.incident_title}</Link>
         </div>)}
