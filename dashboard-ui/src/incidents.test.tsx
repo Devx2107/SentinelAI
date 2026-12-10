@@ -10,7 +10,7 @@ it("downloads the saved report while keeping an unsaved draft visible", async ()
   const incident = { id: 7, revision: 2, title: "Porch", state: "open", note: "", updated_at: "2026-12-01T00:00:00Z", events: [] };
   const report = { format_version: 1, incident, events: [], history: [] };
   vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
-    ok: true, status: 200, json: async () => url.includes("/report") ? report : { incidents: [incident], total_matching: 1, next_cursor: null },
+    ok: true, status: 200, json: async () => url.includes("/report") ? report : url.endsWith("/tasks") ? { tasks: [] } : { incidents: [incident], total_matching: 1, next_cursor: null },
   })));
   const create = vi.fn(() => "blob:report");
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
@@ -35,6 +35,8 @@ it("keeps linked events across searches and submits the edited case with its rev
     if (options?.method === "PATCH") {
       body = JSON.parse(String(options.body));
       data = { id: 1 };
+    } else if (url.endsWith("/tasks")) {
+      data = { tasks: [] };
     } else if (url.includes("/events?")) {
       const events = url.includes("q=missing") ? [] : [event];
       data = { events, next_cursor: null, total_matching: events.length };
