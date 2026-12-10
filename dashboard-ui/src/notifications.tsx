@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { absolute, title } from "./api/helpers";
 import { Panel, State } from "./components";
 import { useQuery } from "./hooks";
+import { NotificationDelivery } from "./notificationDelivery";
 
 type Preview = {
   since: string; until: string; truncated: boolean;
@@ -37,6 +38,7 @@ export function NotificationsPage() {
   const [rate, setRate] = useState("20");
   const [params, setParams] = useState("");
   const [run, setRun] = useState(0);
+  const [showDelivery, setShowDelivery] = useState(false);
   function simulate(event: FormEvent) {
     event.preventDefault();
     setParams(new URLSearchParams({ severity, cooldown, rate }).toString());
@@ -45,6 +47,10 @@ export function NotificationsPage() {
   return <>
     <h1>Notification simulator</h1>
     <p>Replay recorded events through the Telegram alert rules to explore policy settings.</p>
+    <button type="button" aria-expanded={showDelivery} onClick={() => setShowDelivery(!showDelivery)}>
+      {showDelivery ? "Hide delivery history" : "View delivery history"}
+    </button>
+    {showDelivery && <NotificationDelivery />}
     <Panel title="Policy settings">
       <form className="case-filters" onSubmit={simulate}>
         <label>Minimum severity<select value={severity} onChange={event => setSeverity(event.target.value)}>

@@ -27,6 +27,7 @@ from services.watchlists import list_watchlists, save_watchlist
 from services.device_profiles import get_profile, save_profile
 from services.device_groups import list_groups, save_group
 from services.playbooks import apply_playbook, list_playbooks, save_playbook
+from services.notification_delivery import list_delivery
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -137,6 +138,11 @@ def get_activity_analysis():
 @api_v1.get('/notifications/preview')
 def preview_notifications():
     return jsonify(notification_preview(providers(), request.args))
+
+
+@api_v1.get('/notifications/delivery')
+def notification_delivery():
+    return jsonify(list_delivery(providers(), request.args))
 
 
 @api_v1.get('/search')

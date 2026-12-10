@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS event_watchlists (
     revision INTEGER NOT NULL DEFAULT 1,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS notification_delivery (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
 
 -- Review metadata is separate so existing event producers and records remain unchanged.
 CREATE TABLE IF NOT EXISTS event_reviews (

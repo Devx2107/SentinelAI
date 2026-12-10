@@ -69,11 +69,13 @@ class TelegramSender:
         bot_factory: Optional[Callable[[str], Any]] = None,
         queue_size: int = 50,
         retry_delays: tuple[float, ...] = (1.0, 3.0, 10.0),
+        record_outcome: Optional[Callable[[str, str], None]] = None,
     ) -> None:
         self._token = token
         self._chat_id = chat_id
         self._bot_factory = bot_factory or default_bot_factory
         self._retry_delays = retry_delays
+        self._record_outcome = record_outcome
         self._queue: queue.Queue[str] = queue.Queue(maxsize=queue_size)
         self._stop = threading.Event()
         self._disabled = False
@@ -81,6 +83,13 @@ class TelegramSender:
         self.dropped = 0
 
     # -- public API -----------------------------------------------------
+
+    def _record(self, status: str, reason: str) -> None:
+        if self._record_outcome is not None:
+            try:
+                self._record_outcome(status, reason)
+            except Exception as exc:
+                logger.warning("Could not record notification outcome (%s)", type(exc).__name__)
 
     def start(self) -> None:
         if self._thread is not None:
@@ -100,6 +109,7 @@ class TelegramSender:
         except queue.Full:
             try:
                 self._queue.get_nowait()
+                self._record("dropped", "queue_full")
             except queue.Empty:
                 pass
             self.dropped += 1
@@ -108,6 +118,7 @@ class TelegramSender:
                 self._queue.put_nowait(text)
             except queue.Full:
                 self.dropped += 1
+                self._record("dropped", "queue_full")
                 return False
         return True
 
@@ -129,6 +140,7 @@ class TelegramSender:
             asyncio.run(self._run())
         except Exception:
             self._disabled = True
+            self._record("unavailable", "worker_error")
             logger.exception("Telegram sender stopped unexpectedly")
 
     def _redact(self, text: str) -> str:
@@ -142,6 +154,7 @@ class TelegramSender:
             bot = self._bot_factory(self._token)
         except Exception as exc:
             self._disabled = True
+            self._record("unavailable", "initialization_failed")
             logger.error("Telegram alerts unavailable: %s", self._describe(exc))
             return
 
@@ -153,6 +166,7 @@ class TelegramSender:
                 kind, _ = classify_error(exc)
                 if kind == "fatal":
                     self._disabled = True
+                    self._record("unavailable", "invalid_token")
                     logger.error("Telegram bot token was rejected; alerts disabled")
                     return
                 logger.warning(
@@ -188,17 +202,21 @@ class TelegramSender:
         for attempt in range(attempts):
             try:
                 await bot.send_message(chat_id=self._chat_id, text=text)
+                self._record("delivered", "accepted")
                 return True
             except Exception as exc:
                 kind, wait = classify_error(exc)
                 if kind == "fatal":
                     self._disabled = True
+                    self._record("failed", "invalid_token")
                     logger.error("Telegram bot token was rejected; alerts disabled")
                     return False
                 if kind == "permanent":
+                    self._record("failed", "rejected")
                     logger.warning("Telegram rejected an alert: %s", self._describe(exc))
                     return False
                 if attempt + 1 >= attempts or self._stop.is_set():
+                    self._record("failed", "interrupted" if self._stop.is_set() else "retries_exhausted")
                     logger.warning(
                         "Giving up on a Telegram alert after %d attempt(s): %s",
                         attempt + 1,
