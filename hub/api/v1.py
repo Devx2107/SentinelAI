@@ -15,6 +15,7 @@ from services.insights import security_insights
 from services.reviews import list_reviews, save_review
 from services.incidents import incident_history, incident_report, list_incidents, save_incident
 from services.retention import retention_preview
+from services.activity_analysis import activity_analysis
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -110,6 +111,11 @@ def preview_retention():
 @api_v1.get('/insights')
 def insights():
     return jsonify(security_insights(providers()))
+
+
+@api_v1.get('/activity-analysis')
+def get_activity_analysis():
+    return jsonify(activity_analysis(providers(), request.args.get('range', '24h')))
 
 
 @api_v1.get('/reviews')

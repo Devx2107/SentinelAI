@@ -1,0 +1,6 @@
+.activity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.activity-trend { display: grid; gap: .5rem; }
+.activity-bar-row { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(1rem, 1fr) auto; align-items: center; gap: .75rem; font-size: .85rem; }
+.activity-track { height: .55rem; background: var(--border); border-radius: 1rem; overflow: hidden; }
+.activity-track > span { display: block; height: 100%; background: #39a68b; }
+@media (max-width: 500px) { .activity-bar-row { grid-template-columns: 8rem minmax(1rem, 1fr) auto; font-size: .75rem; } }
