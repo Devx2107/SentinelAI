@@ -13,7 +13,7 @@ from services.stats import entry_stats, event_summary
 from services.system import system_status
 from services.insights import security_insights
 from services.reviews import list_reviews, save_review
-from services.incidents import get_incident, incident_history, incident_report, list_incidents, save_incident
+from services.incidents import get_incident, incident_history, incident_report, list_incidents, related_events, save_incident
 from services.retention import retention_preview
 from services.activity_analysis import activity_analysis
 from services.notification_preview import notification_preview
@@ -154,6 +154,11 @@ def create_incident():
 @api_v1.get('/incidents/<int:incident_id>/history')
 def get_incident_history(incident_id):
     return jsonify(incident_history(providers(), incident_id, request.args))
+
+
+@api_v1.get('/incidents/<int:incident_id>/related-events')
+def incident_related_events(incident_id):
+    return jsonify(related_events(providers(), incident_id, request.args))
 
 
 @api_v1.get('/incidents/<int:incident_id>')

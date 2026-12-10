@@ -70,6 +70,32 @@ def get_incident(providers, incident_id):
     return result
 
 
+def related_events(providers, incident_id, args):
+    minutes = integer(args.get('minutes', 15), 'minutes', maximum=1440)
+    cursor = args.get('cursor')
+    cursor = integer(cursor, 'cursor', maximum=9223372036854775807) if cursor is not None else None
+    with providers.store.connection() as conn:
+        conn.execute('BEGIN')
+        if conn.execute('SELECT 1 FROM incidents WHERE id=?', (incident_id,)).fetchone() is None:
+            raise ServiceError('not_found', 'Incident not found.', 404)
+        anchors = conn.execute('''SELECT COUNT(*) FROM incident_events i JOIN events e ON e.id=i.event_id
+            WHERE i.incident_id=? AND julianday(e.timestamp) IS NOT NULL''', (incident_id,)).fetchone()[0]
+        rows = conn.execute('''SELECT e.* FROM events e
+            WHERE (? IS NULL OR e.id < ?)
+            AND e.node_id IN (SELECT anchor.node_id FROM incident_events x
+                JOIN events anchor ON anchor.id=x.event_id WHERE x.incident_id=?)
+            AND NOT EXISTS (SELECT 1 FROM incident_events x WHERE x.incident_id=? AND x.event_id=e.id)
+            AND EXISTS (SELECT 1 FROM incident_events x JOIN events anchor ON anchor.id=x.event_id
+                WHERE x.incident_id=? AND anchor.node_id=e.node_id
+                AND julianday(e.timestamp) BETWEEN julianday(anchor.timestamp, '-' || ? || ' minutes')
+                    AND julianday(anchor.timestamp, '+' || ? || ' minutes'))
+            ORDER BY e.id DESC LIMIT 21''',
+            (cursor, cursor, incident_id, incident_id, incident_id, minutes, minutes)).fetchall()
+    items = [dict(row) for row in rows[:20]]
+    return {'items': items, 'anchors': anchors,
+            'next_cursor': items[-1]['id'] if len(rows) > 20 else None}
+
+
 def incident_report(providers, incident_id):
     with providers.store.connection() as conn:
         conn.execute('BEGIN')

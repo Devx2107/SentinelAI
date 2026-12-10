@@ -1,6 +1,30 @@
 from test_reviews import AUTH, app
 
 
+def test_related_events_use_saved_anchors_devices_and_time_window(app):
+    with app.extensions['sentinel_providers'].store.connection(write=True) as conn:
+        conn.execute('DELETE FROM events')
+        records = [('2026-11-30T23:00:00Z', 'front'),
+                   ('2026-11-30T23:15:00Z', 'front'),
+                   ('2026-11-30T23:16:00Z', 'front'),
+                   ('2026-11-30T23:05:00Z', 'other')]
+        ids = []
+        for timestamp, node in records:
+            cursor = conn.execute('INSERT INTO events (timestamp,node_id,sensor,status,severity,message) VALUES (?,?,?,?,?,?)',
+                                  (timestamp, node, 'motion', 'seen', 'warning', 'Activity'))
+            ids.append(cursor.lastrowid)
+    client = app.test_client()
+    case_id = client.post('/api/v1/incidents', headers=AUTH,
+        json={'title': 'Case', 'state': 'open', 'note': '', 'event_ids': [ids[0]]}).json['id']
+    url = f'/api/v1/incidents/{case_id}/related-events'
+    assert client.get(url).status_code == 401
+    result = client.get(url + '?minutes=15', headers=AUTH).json
+    assert result['anchors'] == 1
+    assert [item['id'] for item in result['items']] == [ids[1]]
+    assert client.get(url + '?minutes=0', headers=AUTH).status_code == 400
+    assert client.get('/api/v1/incidents/999999/related-events', headers=AUTH).status_code == 404
+
+
 def test_incident_lifecycle_and_conflicts(app):
     client = app.test_client()
     assert client.get('/api/v1/incidents').status_code == 401

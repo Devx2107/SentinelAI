@@ -6,6 +6,25 @@ import { MemoryRouter } from "react-router-dom";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it("adds related activity to the case draft", async () => {
+  const event = { id: 42, timestamp: "2026-12-01T00:00:00Z", node_id: "porch", sensor: "motion", severity: "warning", status: "seen", message: "Movement", confidence: null };
+  const incident = { id: 7, title: "Case", state: "open", note: "", revision: 2, updated_at: event.timestamp, events: [] };
+  let patch: unknown;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+    if (options?.method === "PATCH") patch = JSON.parse(String(options.body));
+    const data = options?.method === "PATCH" ? { id: 7 } : url.includes("/related-events")
+      ? { items: [event], anchors: 1, next_cursor: null } : url.endsWith("/tasks")
+      ? { tasks: [] } : { incidents: [incident], total_matching: 1, next_cursor: null };
+    return { ok: true, status: 200, json: async () => data };
+  }));
+  render(<MemoryRouter><IncidentsPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: /Case/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Explore related activity" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Link related event 42" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save case" }));
+  await waitFor(() => expect(patch).toEqual({ title: "Case", state: "open", note: "", event_ids: [42], revision: 2 }));
+});
+
 it("downloads the saved report while keeping an unsaved draft visible", async () => {
   const incident = { id: 7, revision: 2, title: "Porch", state: "open", note: "", updated_at: "2026-12-01T00:00:00Z", events: [] };
   const report = { format_version: 1, incident, events: [], history: [] };
