@@ -5,7 +5,7 @@ from werkzeug.exceptions import HTTPException
 
 from api.auth import require_auth
 from services.common import ServiceError
-from services.devices import get_device, list_devices
+from services.devices import device_status_history, get_device, list_devices
 from services.events import list_events
 from services.overview import overview
 from services.rfid import create_card, list_cards, patch_card
@@ -229,6 +229,11 @@ def devices():
 @api_v1.get('/devices/<node_id>')
 def device(node_id):
     return jsonify(get_device(providers(), node_id))
+
+
+@api_v1.get('/devices/<node_id>/status-history')
+def device_history(node_id):
+    return jsonify(device_status_history(providers(), node_id, request.args))
 
 
 @api_v1.get('/events')
