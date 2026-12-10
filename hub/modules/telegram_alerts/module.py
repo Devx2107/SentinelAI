@@ -51,9 +51,9 @@ class TelegramAlertsModule(BaseModule):
             if not self._settings.enabled:
                 logger.info("Telegram alerts are not configured; module idle")
                 return
-            from services.notification_delivery import record_delivery
+            from services.notification_delivery import record_delivery, record_test_outcome
             self._sender = TelegramSender(self._settings.bot_token, self._settings.chat_id,
-                                          record_outcome=record_delivery)
+                                          record_outcome=record_delivery, record_test_outcome=record_test_outcome)
         if self._policy is None:
             try:
                 self._policy = AlertPolicy(
@@ -92,6 +92,11 @@ class TelegramAlertsModule(BaseModule):
         if self._sender is not None:
             self._sender.stop()
         logger.info("Telegram alerts stopped")
+
+    def submit_test(self, test_id: str) -> bool:
+        if self._thread is None or not self._thread.is_alive() or self._sender is None:
+            return False
+        return self._sender.submit("SentinelAI test notification. The hub requested this delivery check.", test_id=test_id)
 
     # -- polling --------------------------------------------------------
 

@@ -41,6 +41,29 @@ def test_live_wiring_uses_one_shared_auth_state_and_no_demo_generator(live_env, 
     mqtt.disconnect.assert_called_once()
 
 
+def test_live_notification_test_uses_configured_module(live_env, monkeypatch):
+    import base64
+    from core import module_loader, mqtt_client
+    from core.auth_state import RfidAuthState
+    from runtime import start_live
+    mqtt = Mock(is_connected=True)
+    entry = Mock(module_id='entry_monitor')
+    telegram = Mock(module_id='telegram_alerts')
+    telegram.submit_test.return_value = True
+    loader = Mock(auth_state=RfidAuthState(), _modules=[entry, telegram])
+    monkeypatch.setattr(mqtt_client, 'get_mqtt_client', lambda: mqtt)
+    monkeypatch.setattr(module_loader, 'ModuleLoader', Mock(return_value=loader))
+    app, stop = start_live()
+    try:
+        auth = base64.b64encode(b'admin:test-only-secret').decode()
+        response = app.test_client().post('/api/v1/notifications/tests',
+            headers={'Authorization': 'Basic ' + auth}, json={'confirm': True, 'request_id': 'test_request_123456'})
+        assert response.json['status'] == 'queued'
+        telegram.submit_test.assert_called_once_with('test_request_123456')
+    finally:
+        stop()
+
+
 def test_partial_hardware_initialization_rolls_back(live_env,monkeypatch):
     from core import module_loader, mqtt_client
     from runtime import start_live

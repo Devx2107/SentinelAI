@@ -59,9 +59,10 @@ def start_live():
         heartbeat.start()
         app = Flask(__name__, template_folder='templates', static_folder='static')
         store = Store(config.database.path)
+        telegram = next((module for module in loader._modules if module.module_id == 'telegram_alerts'), None)
         app.extensions['sentinel_providers'] = Providers(store, LiveAuthWindow(loader.auth_state),
             LiveConnectionStatus(utcnow(), lambda: mqtt.is_connected), DatabaseEventSource(store), node_id=config.node.node_id,
-            mode='live', stale_after_seconds=stale_after)
+            mode='live', stale_after_seconds=stale_after, notification_test=telegram.submit_test if telegram else None)
         app.extensions['sentinel_heartbeat'] = heartbeat
         app.extensions['sentinel_readiness'] = [dict(name='Entry monitor', ok=True, detail='PIR, camera and model initialized.'),
             dict(name='RFID reader', ok=reader is not None, detail='Physical reader adapter loaded.' if reader else 'No physical reader adapter configured; card management is available, scanning is not.')]

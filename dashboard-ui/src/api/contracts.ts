@@ -56,6 +56,8 @@ export function responseContract(path: string, method = "GET") {
   if (route === "/reviews") return "reviews";
   if (route === "/device-groups") return method.toUpperCase() === "GET" ? "deviceGroups" : undefined;
   if (route === "/playbooks") return method.toUpperCase() === "GET" ? "playbooks" : undefined;
+  if (route === "/notifications/tests") return method.toUpperCase() === "GET" ? "notificationTests" : "notificationTest";
+  if (/^\/notifications\/tests\/[^/]+$/.test(route)) return "notificationTest";
   if (/^\/devices\/[^/]+\/status-history$/.test(route)) return "deviceStatusHistory";
   if (/^\/devices\/[^/]+\/profile$/.test(route)) return "deviceProfile";
   if (route.startsWith("/devices/")) return "deviceDetail";

@@ -85,6 +85,7 @@ class Providers:
     mode: str = 'demo'
     stale_after_seconds: int = 90
     clock: Callable = field(default=utcnow)
+    notification_test: Callable[[str], bool] | None = None
 
     def uptime(self):
         return max(0.0, (self.clock() - self.connection.current()['started_at']).total_seconds())

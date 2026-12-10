@@ -4,6 +4,7 @@ import { absolute, title } from "./api/helpers";
 import { Panel, State } from "./components";
 import { useQuery } from "./hooks";
 import { NotificationDelivery } from "./notificationDelivery";
+import { NotificationTest } from "./notificationTest";
 
 type Preview = {
   since: string; until: string; truncated: boolean;
@@ -47,6 +48,7 @@ export function NotificationsPage() {
   return <>
     <h1>Notification simulator</h1>
     <p>Replay recorded events through the Telegram alert rules to explore policy settings.</p>
+    <NotificationTest />
     <button type="button" aria-expanded={showDelivery} onClick={() => setShowDelivery(!showDelivery)}>
       {showDelivery ? "Hide delivery history" : "View delivery history"}
     </button>
