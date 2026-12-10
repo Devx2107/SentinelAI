@@ -24,6 +24,15 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events (timestamp);
 CREATE INDEX IF NOT EXISTS idx_events_sensor ON events (sensor);
 CREATE INDEX IF NOT EXISTS idx_events_node_id ON events (node_id);
+CREATE TABLE IF NOT EXISTS event_watchlists (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    filters TEXT NOT NULL,
+    period TEXT NOT NULL CHECK (period IN ('24h', '7d')),
+    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
 
 -- Review metadata is separate so existing event producers and records remain unchanged.
 CREATE TABLE IF NOT EXISTS event_reviews (
