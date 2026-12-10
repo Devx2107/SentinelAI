@@ -23,7 +23,13 @@ def require_auth():
             raise ServiceError('forbidden_origin', 'Cross-origin writes are not allowed.', 403)
         if request.headers.get('Sec-Fetch-Site') == 'cross-site':
             raise ServiceError('forbidden_origin', 'Cross-site writes are not allowed.', 403)
-        if not request.is_json:
-            raise ServiceError('invalid_body', 'Content-Type must be application/json.', 415)
-        if request.content_length is not None and request.content_length > 16384:
-            raise ServiceError('request_too_large', 'Requests are limited to 16 KiB.', 413)
+        if request.path == '/api/v1/backup/inspect' and request.method == 'POST':
+            if request.mimetype != 'multipart/form-data':
+                raise ServiceError('invalid_body', 'Upload a backup file as multipart form data.', 415)
+            if request.content_length is None or request.content_length > 20 * 1024 * 1024:
+                raise ServiceError('request_too_large', 'Backup uploads require a size of at most 20 MiB.', 413)
+        else:
+            if not request.is_json:
+                raise ServiceError('invalid_body', 'Content-Type must be application/json.', 415)
+            if request.content_length is not None and request.content_length > 16384:
+                raise ServiceError('request_too_large', 'Requests are limited to 16 KiB.', 413)
