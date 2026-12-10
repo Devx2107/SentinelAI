@@ -57,6 +57,16 @@ CREATE TABLE IF NOT EXISTS incident_history (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (incident_id, revision)
 );
+CREATE TABLE IF NOT EXISTS incident_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_incident_tasks_incident ON incident_tasks (incident_id, id);
 
 CREATE TABLE IF NOT EXISTS devices (
     node_id TEXT PRIMARY KEY,

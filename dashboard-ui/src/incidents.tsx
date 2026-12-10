@@ -5,6 +5,7 @@ import { absolute, title as readable } from "./api/helpers";
 import type { EventRecord, EventsPage } from "./api/types";
 import { Panel, Pill, State } from "./components";
 import { useQuery } from "./hooks";
+import { IncidentTasks } from "./incidentTasks";
 import "./incidents.css";
 
 type Incident = { id: number; title: string; state: "open" | "closed"; note: string; revision: number; updated_at: string; events: EventRecord[] };
@@ -149,6 +150,7 @@ function CaseEditor({ incident, close }: { incident: Incident | null; close: (sa
           previous.length >= 100 || previous.some(item => item.id === event.id) ? previous : [...previous, event])} />}
       </Panel>
     </fieldset>
+    {incident && <IncidentTasks incidentId={incident.id} />}
     {incident && <><button disabled={exporting} onClick={exportReport}>{exporting ? "Preparing report…" : "Download saved case report"}</button>
     {dirty && <p className="muted">The report contains the saved case. Save your changes to include them.</p>}
     {exportError && <p className="inline-error" role="alert">{exportError}</p>}
