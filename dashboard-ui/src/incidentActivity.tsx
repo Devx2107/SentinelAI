@@ -6,6 +6,7 @@ import { useQuery } from "./hooks";
 type Entry = { id: number; kind: string; created_at: string; details: {
   revision?: number; state?: string; event_count?: number; priority?: string; category?: string;
   description?: string; completed?: boolean; due_at?: string | null;
+  name?: string; task_count?: number;
 } };
 
 function describe(entry: Entry) {
@@ -17,6 +18,7 @@ function describe(entry: Entry) {
     case "task_created": return `Task added · ${data.description}`;
     case "task_status_updated": return `Task ${data.completed ? "completed" : "reopened"} · ${data.description}`;
     case "task_due_updated": return `Due date ${data.due_at ? "set to " + absolute(data.due_at) : "cleared"} · ${data.description}`;
+    case "playbook_applied": return `Playbook applied · ${data.name} · ${data.task_count} tasks`;
     default: return "Case activity";
   }
 }
