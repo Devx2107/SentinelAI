@@ -19,6 +19,7 @@ from services.activity_analysis import activity_analysis
 from services.notification_preview import notification_preview
 from services.search import global_search
 from services.incident_tasks import create_task, list_tasks, task_queue, update_task
+from services.operations_digest import operations_digest
 
 api_v1 = Blueprint('api_v1', __name__, url_prefix='/api/v1')
 from api.stream import stream_bp, StreamSlots
@@ -129,6 +130,11 @@ def preview_notifications():
 @api_v1.get('/search')
 def search():
     return jsonify(global_search(providers(), request.args))
+
+
+@api_v1.get('/operations-digest')
+def get_operations_digest():
+    return jsonify(operations_digest(providers(), request.args.get('range', '24h')))
 
 
 @api_v1.get('/tasks')
