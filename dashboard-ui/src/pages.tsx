@@ -21,6 +21,7 @@ import type {
 import { useQuery } from "./hooks";
 import { InsightsPanel, EventViews, BackupPanel, RetentionPanel } from "./featurePanels";
 import { dashboardVersion } from "./version";
+import { DeviceHistory } from "./deviceHistory";
 import {
   AuthBanner,
   Chart,
@@ -497,6 +498,7 @@ export function DevicesPage({ revision }: Live) {
 }
 export function DeviceDetail({ revision }: Live) {
   const { id } = useParams();
+  const [showHistory, setShowHistory] = useState(false);
   const q = useQuery<Device>(
     "/devices/" + encodeURIComponent(id || ""),
     revision,
@@ -540,6 +542,10 @@ export function DeviceDetail({ revision }: Live) {
                 <EventsList events={q.data.recent_events || []} />
               </State>
             </Panel>
+            <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(!showHistory)}>
+              {showHistory ? "Hide status history" : "View status history"}
+            </button>
+            {showHistory && <DeviceHistory key={id} nodeId={id || ""} />}
           </>
         )}
       </State>
